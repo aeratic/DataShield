@@ -1084,6 +1084,9 @@ pub struct App {
     /// once the terminal is queried. `None` = no graphics support → the list
     /// renders favicons with half-blocks (or a monogram) instead.
     pub picker: Option<ratatui_image::picker::Picker>,
+    /// Whether THIS instance wrote `agent.json`. A second DataShield that could
+    /// not bind the port must not delete the file the first one is serving.
+    agent_file_owned: bool,
     /// Per-domain crisp favicon render protocols, built lazily from the cached
     /// source image (interior mutability so `draw` can build them with `&App`).
     pub icon_protocols: std::cell::RefCell<
@@ -1277,6 +1280,7 @@ impl App {
             vault_search: VaultSearch::default(),
             favicons: crate::favicon::FaviconCache::new(favicon_dir),
             picker: None,
+            agent_file_owned: false,
             exported_images: Vec::new(),
             icon_protocols: std::cell::RefCell::new(std::collections::HashMap::new()),
             image_cells: std::cell::RefCell::new(std::collections::HashMap::new()),
@@ -4335,10 +4339,10 @@ impl App {
     /// admin token) while the server is up and `api_token_file` is on, removed
     /// in every other state. The MCP bridge (`datashield-tui mcp`) reads it
     /// on every call, so a lock here is "vault locked" there at once.
-    fn sync_agent_file(&self) {
+    fn sync_agent_file(&mut self) {
         let path = &self.paths.agent_file;
         let Some(server) = self.api.as_ref().filter(|_| self.settings.api_token_file) else {
-            let _ = std::fs::remove_file(path);
+            self.remove_agent_file();
             return;
         };
         let token = server.token();
@@ -4362,9 +4366,20 @@ impl App {
             f.write_all(text.as_bytes())
         });
         if written.is_ok() && std::fs::rename(&tmp, path).is_ok() {
+            self.agent_file_owned = true;
             return;
         }
         let _ = std::fs::remove_file(&tmp);
+    }
+
+    /// Removes `agent.json` — but only the one this instance wrote. Two
+    /// DataShields side by side share the path and the port: the one that lost
+    /// the port has no server, and must leave the winner's file alone.
+    fn remove_agent_file(&mut self) {
+        if self.agent_file_owned {
+            let _ = std::fs::remove_file(&self.paths.agent_file);
+            self.agent_file_owned = false;
+        }
     }
 
     fn start_api_server(&mut self) {
@@ -4407,7 +4422,7 @@ impl App {
             server.stop();
         }
         // the token that file held is dead with the server
-        let _ = std::fs::remove_file(&self.paths.agent_file);
+        self.remove_agent_file();
     }
 
     /// Hands the server a freshly built snapshot. Cheap and a no-op when the
