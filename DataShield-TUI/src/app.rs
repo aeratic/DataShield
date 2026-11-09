@@ -4275,9 +4275,10 @@ impl App {
         }
         // …and, ONLY while `login_assist` is on, the logins the browser
         // extension may ask for (the second such line, same guard shape)
+        // a vault IS open — what `/status` (and `/login/info`) answer with
+        index.vault_open = true;
         if self.settings.login_assist {
             index.logins = crate::api::login_entries(vault.items());
-            index.vault_open = true;
         }
         // …and, ONLY while `api_totp` is on, the seeds `/totp` turns into a
         // code (the third such line, same guard shape; the seed stays here)

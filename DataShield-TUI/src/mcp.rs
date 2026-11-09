@@ -153,21 +153,23 @@ fn call(params: &Value, agent_file: &std::path::Path) -> Result<Value, (i64, Str
                 "mode": args.get("mode"),
                 "k": args.get("k"),
             });
-            post(agent_file, "/search", &body).map(pretty)
+            unless_locked(agent_file, post(agent_file, "/search", &body).map(pretty))
         }
         "datashield_reveal" => {
             let body = json!({ "id": args.get("id"), "field": args.get("field") });
-            post(agent_file, "/reveal", &body).map(pretty).map_err(|e| match e.as_str() {
+            let out = post(agent_file, "/reveal", &body).map(pretty).map_err(|e| match e.as_str() {
                 "not-found" => "not-found: either no item has that id, or 'API reveal' is off in DataShield's settings (RAG / API section) — ask the user to switch it on if they want values read.".to_string(),
                 _ => e,
-            })
+            });
+            unless_locked(agent_file, out)
         }
         "datashield_totp" => {
             let body = json!({ "id": args.get("id") });
-            post(agent_file, "/totp", &body).map(pretty).map_err(|e| match e.as_str() {
+            let out = post(agent_file, "/totp", &body).map(pretty).map_err(|e| match e.as_str() {
                 "not-found" => "not-found: either no item has that id, it has no TOTP, or 'API TOTP' is off in DataShield's settings (RAG / API section) — ask the user to switch it on if they want one-time codes.".to_string(),
                 _ => e,
-            })
+            });
+            unless_locked(agent_file, out)
         }
         _ => return Err((-32602, format!("unknown tool {name}"))),
     };
@@ -188,6 +190,35 @@ struct Door {
 }
 
 const LOCKED: &str = "vault-locked: DataShield is not running, no vault is open, or the 'token file (MCP)' setting is off. Ask the user to open DataShield, unlock a vault and check settings → RAG / API → token file (MCP).";
+/// The API answers but says no vault is open (the server stays up with an
+/// empty snapshot while `API unlock` is on).
+const CLOSED: &str = "vault-locked: DataShield is running but no vault is open. Ask the user to unlock a vault in DataShield, then try again.";
+
+/// Whether the API says a vault is open right now. `None` when it cannot be
+/// asked (no token file, no server) — the caller already has an answer then.
+fn vault_open(agent_file: &std::path::Path) -> Option<bool> {
+    post(agent_file, "/status", &json!({}))
+        .ok()?
+        .get("vault_open")?
+        .as_bool()
+}
+
+/// An answer that may really mean "the vault is locked": an empty search, a
+/// `not-found` for an id that was valid a minute ago. Asked once per such
+/// answer, so the agent is told the truth it can act on.
+fn unless_locked(
+    agent_file: &std::path::Path,
+    outcome: Result<String, String>,
+) -> Result<String, String> {
+    let suspicious = match &outcome {
+        Ok(text) => text.contains("\"hits\": []"),
+        Err(text) => text.starts_with("not-found"),
+    };
+    if suspicious && vault_open(agent_file) == Some(false) {
+        return Err(CLOSED.to_string());
+    }
+    outcome
+}
 
 fn door(agent_file: &std::path::Path) -> Result<Door, String> {
     let text = Zeroizing::new(std::fs::read_to_string(agent_file).map_err(|_| LOCKED.to_string())?);
@@ -208,16 +239,13 @@ fn door(agent_file: &std::path::Path) -> Result<Door, String> {
 
 fn status(agent_file: &std::path::Path) -> Result<String, String> {
     let door = door(agent_file)?;
-    // the cheapest authenticated request there is: an empty search answers
-    // `hits: []` when the token is good, 401 when the file is stale
-    let probe = json!({ "scope": "items", "query": "" });
-    match post(agent_file, "/search", &probe) {
-        Ok(_) => Ok(format!("open: DataShield is listening on 127.0.0.1:{} and this agent is authorized.", door.port)),
-        Err(e) if e == "bad-scope" => Ok(format!(
-            "open: DataShield is listening on 127.0.0.1:{} (items are not served — the user can switch 'serve items' on in settings).",
+    let answer = post(agent_file, "/status", &json!({}))?;
+    match answer.get("vault_open").and_then(Value::as_bool) {
+        Some(true) => Ok(format!(
+            "open: DataShield is listening on 127.0.0.1:{} and a vault is open for this agent.",
             door.port
         )),
-        Err(e) => Err(e),
+        _ => Err(CLOSED.to_string()),
     }
 }
 
@@ -361,6 +389,7 @@ mod tests {
                 text: "Acme\nLogin\nusername\nbruno@example.com".to_string(),
                 vec: None,
             }],
+            vault_open: true,
             ..ApiIndex::default()
         };
         let server = ApiServer::start(0, index, std::path::PathBuf::new(), ApiPolicy::default())
@@ -391,6 +420,22 @@ mod tests {
                 .unwrap()
                 .starts_with("open:"),
             "{status}"
+        );
+
+        // the vault closes but the server stays (API unlock on): an empty
+        // search is reported as "locked", not as "no hits"
+        server.refresh(ApiIndex {
+            vault_open: false,
+            ..ApiIndex::default()
+        });
+        let reply = handle_line(line, &p).unwrap();
+        assert_eq!(reply["result"]["isError"], true, "{reply}");
+        assert!(
+            reply["result"]["content"][0]["text"]
+                .as_str()
+                .unwrap()
+                .contains("no vault is open"),
+            "{reply}"
         );
 
         // a lock in the app removes the file: the very next call sees it

@@ -817,6 +817,7 @@ fn handle(mut request: tiny_http::Request, ctx: &Ctx) {
         "/unlock" => policy.allow_unlock && matches!(auth, Auth::Admin),
         "/reveal" => policy.allow_reveal && !extension,
         "/totp" => policy.allow_totp && !extension,
+        "/status" => !extension,
         "/lock" => matches!(auth, Auth::Session(_)),
         // the extension's three doors: for every kind of token, but only
         // while the user has them on
@@ -850,6 +851,7 @@ fn handle(mut request: tiny_http::Request, ctx: &Ctx) {
         "/unlock" => run_unlock(ctx, &policy, &body),
         "/reveal" => run_reveal(ctx, &auth, &body),
         "/totp" => run_totp(ctx, &auth, &body),
+        "/status" => run_status(ctx, &auth),
         "/lock" => run_lock(ctx, &auth),
         "/login/match" => run_login_match(ctx, &auth, &body),
         "/login/fill" => run_login_fill(ctx, &auth, &body),
@@ -1490,6 +1492,20 @@ fn run_reveal(ctx: &Ctx, auth: &Auth, body: &str) -> Result<serde_json::Value, (
         }
         Auth::Extension => Err((404, "not-found")), // (never routed here)
     }
+}
+
+/// `POST /status`: whether the token's vault is open — the open TUI vault for
+/// the admin token, the session's own (always open while it exists) for a
+/// session's. Nothing else: no name, no counts, no settings. It exists so a
+/// local agent can tell "nothing matched" from "there is nothing to match",
+/// which `/search`'s empty `hits` cannot say on its own.
+fn run_status(ctx: &Ctx, auth: &Auth) -> Result<serde_json::Value, (u16, &'static str)> {
+    let open = match auth {
+        Auth::Admin => ctx.index.read().map_err(|_| (503u16, "unavailable"))?.vault_open,
+        Auth::Session(_) => true,
+        Auth::Extension => return Err((404, "not-found")), // (never routed here)
+    };
+    Ok(serde_json::json!({ "vault_open": open }))
 }
 
 /// `POST /totp {id}`: the one-time code of the moment for an item with a
@@ -2707,6 +2723,27 @@ mod tests {
         // an unknown id, and an item without a seed, read the same
         let (status, _) = probe(server.port(), "POST", "/totp", Some(&token), Some(r#"{"id":"nope"}"#));
         assert_eq!(status, 404);
+        let port = server.port();
+        server.stop();
+        assert!(wait_port_closed(port));
+    }
+
+    /// `/status` says whether the admin's vault is open, and nothing else.
+    #[test]
+    fn status_says_only_whether_a_vault_is_open() {
+        let _guard = port_guard();
+        let server = ApiServer::start(0, ApiIndex::default(), PathBuf::new(), ApiPolicy::default())
+            .expect("bound");
+        let token = server.token();
+        let (status, body) = probe(server.port(), "POST", "/status", Some(&token), Some("{}"));
+        assert_eq!(status, 200, "{body}");
+        assert_eq!(body.trim(), r#"{"vault_open":false}"#);
+        server.refresh(ApiIndex { vault_open: true, ..ApiIndex::default() });
+        let (_, body) = probe(server.port(), "POST", "/status", Some(&token), Some("{}"));
+        assert_eq!(body.trim(), r#"{"vault_open":true}"#);
+        // no token, no answer
+        let (status, _) = probe(server.port(), "POST", "/status", None, Some("{}"));
+        assert_eq!(status, 401);
         let port = server.port();
         server.stop();
         assert!(wait_port_closed(port));
