@@ -1,0 +1,160 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>DataShield</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+@import url("tokens.css");
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:#ddd6cc url("backdrop-wave.png") center/cover no-repeat;image-rendering:pixelated;font-family:var(--sans);color:var(--ink);font-size:13px;line-height:1.4;-webkit-font-smoothing:antialiased;display:flex;align-items:center;justify-content:center;padding:20px}
+svg{flex:none}
+.win{width:100%;height:100%;max-width:1240px;background:var(--sand);border-radius:var(--r-window);box-shadow:var(--shadow-window);display:grid;grid-template-columns:232px minmax(300px,340px) 1fr;grid-template-rows:minmax(0,1fr);overflow:hidden;border:1px solid rgba(22,32,43,.07)}
+/* sidebar */
+.side{background:var(--sand-deep);display:flex;flex-direction:column;padding:14px 12px 12px;border-right:1px solid var(--line)}
+.lights{display:flex;gap:8px;padding:2px 6px 16px}
+.lights i{width:12px;height:12px;border-radius:50%;background:#e9806b;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.12)}
+.lights i:nth-child(2){background:#e8bd4f}.lights i:nth-child(3){background:#86c46d}
+.vault{display:flex;align-items:center;gap:10px;padding:8px;border-radius:12px;background:rgba(247,244,238,.6);box-shadow:var(--shadow-row)}
+.av{width:32px;height:32px;border-radius:10px;background:var(--plum);color:var(--paper);display:grid;place-items:center;font-weight:800;font-size:14px}
+.vault b{display:block;font-size:14px;font-weight:800;letter-spacing:-.01em}
+.vault small{color:var(--ink-3);font-size:11.5px}
+.vault .chev{margin-left:auto;color:var(--ink-3)}
+.nav{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.nk{font-size:11px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:var(--ink-3);padding:16px 10px 6px}
+.ni{display:flex;align-items:center;gap:10px;height:32px;padding:0 10px;border-radius:var(--r-row);color:var(--ink-2);font-size:13.5px;font-weight:500}
+.ni svg{color:var(--ink-3)}
+.ni .c{margin-left:auto;font-size:12px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.ni.on{background:var(--paper);color:var(--ink);font-weight:700;box-shadow:var(--shadow-row)}
+.ni.on svg{color:var(--plum)}
+.ni.memo svg{color:var(--gold)}
+.foot{margin-top:auto;display:flex;gap:6px;padding-top:12px;border-top:1px solid var(--line)}
+.btn-lock{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;height:36px;border-radius:var(--r-row);background:rgba(247,244,238,.7);color:var(--ink);font-weight:700;font-size:13px;box-shadow:inset 0 0 0 1px var(--line)}
+.lockhint{font-size:11.5px;color:var(--ink-3);padding:0 4px 8px;display:flex;align-items:center;gap:6px}
+.ibtn{width:36px;height:36px;border-radius:var(--r-row);display:grid;place-items:center;color:var(--ink-2)}
+.ibtn.ghost{background:rgba(247,244,238,.6)}
+/* list */
+.list{display:flex;flex-direction:column;min-width:0;border-right:1px solid var(--line)}
+.lh{padding:14px 16px 10px;display:flex;flex-direction:column;gap:12px}
+.search{display:flex;align-items:center;gap:8px;height:38px;padding:0 6px 0 12px;background:var(--paper);border-radius:var(--r-row);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink-3);font-size:13.5px}
+.search span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.toggle{white-space:nowrap;display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--ink-2);padding:4px 8px;border-radius:8px;background:var(--plum-soft)}
+.sw{width:22px;height:13px;border-radius:7px;background:var(--plum);position:relative}
+.sw:after{content:"";position:absolute;right:2px;top:2px;width:9px;height:9px;border-radius:50%;background:var(--paper)}
+.lrow{display:flex;align-items:baseline;justify-content:space-between}
+.lrow h2{margin:0;font-size:20px;font-weight:800;letter-spacing:-.015em}
+.lrow small{color:var(--ink-3);font-size:12px;margin-left:8px;font-weight:500}
+.new{display:flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:var(--r-row);background:var(--plum);color:var(--paper);font-weight:700;font-size:13px;box-shadow:0 4px 12px rgba(138,75,94,.22)}
+.rows{padding:2px 10px 10px;overflow:hidden;min-height:0;display:flex;flex-direction:column;gap:2px}
+.gk{font-size:11px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:var(--ink-3);padding:10px 10px 4px}
+.r{display:flex;align-items:center;gap:12px;padding:6px 10px;border-radius:var(--r-row);min-height:50px;position:relative}
+.r.hov{background:rgba(22,32,43,.03)}
+.r.sel{background:var(--paper);box-shadow:var(--shadow-row)}
+.r.sel{box-shadow:var(--shadow-row),inset 3px 0 0 var(--plum)}
+.tile{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-weight:800;font-size:15px;letter-spacing:-.02em;color:var(--c);background:color-mix(in srgb,var(--c) 14%,var(--paper));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 18%,transparent)}
+.r .t{min-width:0;flex:1}
+.r b{display:block;font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.r span{display:block;font-size:12.5px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip{font-size:11px;font-weight:600;color:var(--ink-2);background:rgba(22,32,43,.055);padding:2px 8px;border-radius:20px;white-space:nowrap}
+.star{color:var(--gold)}
+/* detail */
+.detail{background:var(--sand);padding:14px 24px 20px;overflow:hidden;min-height:0;display:flex;flex-direction:column;min-width:0}
+.crumb{font-size:12.5px;color:var(--ink-3)}.crumb.on{color:var(--ink-2);font-weight:600}.crumb-sep{color:var(--ink-3);opacity:.5;margin:0 6px}
+.dbar{display:flex;justify-content:center;max-width:640px;width:100%;align-self:center;justify-content:flex-start;gap:8px;height:38px;align-items:center}
+.ghost-btn{display:flex;align-items:center;gap:6px;height:32px;padding:0 14px;border-radius:var(--r-row);background:var(--paper);box-shadow:inset 0 0 0 1px var(--line-2);font-weight:600;font-size:13px;color:var(--ink)}
+.card{background:var(--paper);border-radius:var(--r-panel);box-shadow:var(--shadow-card);padding:26px 28px 18px;margin-top:10px;max-width:640px;width:100%;align-self:center}
+.head{display:flex;align-items:center;gap:16px}
+.head .tile{width:56px;height:56px;border-radius:14px;font-size:24px}
+.head h1{margin:0;font-size:25px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
+.meta{display:flex;align-items:center;gap:8px;margin-top:5px;color:var(--ink-3);font-size:12.5px}
+.sec{margin-top:22px}
+.sk{font-size:11px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:var(--ink-3);margin:0 0 8px 2px}
+.grp{border-radius:var(--r-card);background:var(--paper-2);box-shadow:inset 0 0 0 1px var(--line)}
+.f{display:flex;align-items:center;gap:12px;padding:11px 16px;min-height:56px}
+.f+.f{border-top:1px solid var(--line)}
+.f .v{flex:1;min-width:0}
+.f label{display:block;font-size:12px;color:var(--ink-3);margin-bottom:2px}
+.f .val{font-size:14px;font-weight:500}
+.f.hov{background:rgba(22,32,43,.03)}
+.f .act .pill{opacity:1}
+.hovpill{background:var(--plum-soft)!important;color:var(--plum)!important;box-shadow:none!important}
+.f:first-child{border-radius:var(--r-card) var(--r-card) 0 0}
+.dots{font-size:18px;letter-spacing:.04em;line-height:1;color:var(--ink)}
+.act{display:flex;gap:6px}
+.pill{display:flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:9px;font-size:12.5px;font-weight:600;color:var(--ink-2);background:var(--paper);box-shadow:inset 0 0 0 1px var(--line-2)}
+.pill.solid{background:var(--ink);color:var(--paper-2);box-shadow:none}
+.otp{font-family:var(--mono);font-size:24px;font-weight:500;letter-spacing:.06em;color:var(--ink)}
+.otp em{font-style:normal;display:inline-block;width:12px}
+.cd{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;color:var(--ink-2);font-variant-numeric:tabular-nums;margin-right:6px}.ring{width:20px;height:20px}
+.ring small{position:absolute;inset:0;display:grid;place-items:center;font-size:10.5px;font-weight:600;color:var(--ink-2);font-variant-numeric:tabular-nums}
+a{color:var(--plum);text-decoration:none;font-weight:600}
+.notes{font-size:13.5px;color:var(--ink-2);line-height:1.5}
+.bar{width:120px;height:6px;border-radius:6px;background:rgba(22,32,43,.08);overflow:hidden}.bar i{display:block;height:100%;width:88%;background:var(--plum);border-radius:6px}
+.mod{margin-top:18px;padding-top:12px;border-top:1px solid var(--line);font-size:12px;color:var(--ink-3);display:flex;justify-content:space-between}
+@media (max-width:1100px){.win{grid-template-columns:208px 290px 1fr}.card{padding:22px 20px 16px}.detail{padding:12px 16px}.rows .chip{display:none}.lockhint{display:none}.foot{margin-top:auto!important}.head .tile{width:48px;height:48px;font-size:20px}.head h1{font-size:22px}.f{min-height:50px;padding:9px 14px}.sec{margin-top:16px}.mod{display:none}}
+@media (max-height:740px){.gk:nth-of-type(n+2){display:none}.sec{margin-top:16px}.r{min-height:46px}}
+.rows > :nth-child(n+14){display:none}
+@media (max-height:740px){.rows > :nth-child(n+13){display:none}}
+</style></head><body>
+<div class="win">
+<aside class="side">
+  <div class="lights"><i></i><i></i><i></i></div>
+  <div class="vault"><div class="av">P</div><div><b>Parzival</b><small>Personal vault</small></div>
+    <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m7 9 5-5 5 5M7 15l5 5 5-5"/></svg></div>
+  <nav class="nav">
+    <div class="ni on"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>All items<span class="c">142</span></div>
+    <div class="ni"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6L12 16.8 6.6 19.6l1.1-6L3.2 9.4l6.1-.8z"/></svg>Favorites<span class="c">9</span></div>
+    <div class="ni"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Recently used</div>
+    <div class="ni memo"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 4h11l3 3v13H5z"/><path d="M9 10h6M9 14h6M9 18h3"/></svg>Memorandum<span class="c">27</span></div>
+    <div class="nk">Categories</div>
+    <div class="ni"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3"/></svg>Logins<span class="c">88</span></div>
+    <div class="ni"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>Email accounts<span class="c">12</span></div>
+    <div class="ni"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6 15h4"/></svg>Cards<span class="c">6</span></div>
+    <div class="ni"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="9" r="3.5"/><path d="M5 20c1.2-3.5 4-5 7-5s5.8 1.5 7 5"/></svg>Identities<span class="c">4</span></div>
+    <div class="ni"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/></svg>Secure notes<span class="c">32</span></div>
+  </nav>
+  <div class="lockhint" style="margin-top:auto">Locks by itself after 10 minutes away</div><div class="foot" style="margin-top:0">
+    <div class="btn-lock"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Lock</div>
+    <div class="ibtn ghost"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></div>
+  </div>
+</aside>
+<section class="list">
+  <div class="lh">
+    <div class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search in Parzival</span><div class="toggle">By meaning<div class="sw"></div></div></div>
+    <div class="lrow"><h2>All items<small>142</small></h2><div class="new"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M12 5v14M5 12h14"/></svg>New item</div></div>
+  </div>
+  <div class="rows">
+    <div class="gk">Favorites</div>
+    <div class="r sel"><div class="tile" style="--c:#3b6b8f">N</div><div class="t"><b>Northwind Bank</b><span>p.rossi.demo</span></div><span class="chip">Login</span></div>
+    <div class="r"><div class="tile" style="--c:#8a4b5e">L</div><div class="t"><b>Lumen Mail</b><span>parzival@lumen.example</span></div><span class="chip">Email</span></div>
+    <div class="r hov"><div class="tile" style="--c:#b8862a">V</div><div class="t"><b>Visa ending 4417</b><span>Expires 08/29</span></div><span class="chip">Card</span></div>
+    <div class="gk">A to Z</div>
+    <div class="r"><div class="tile" style="--c:#5d7a5a">A</div><div class="t"><b>Atlas Cloud Console</b><span>admin@atlas.example</span></div><span class="chip">Login</span></div>
+    <div class="r"><div class="tile" style="--c:#42505f">B</div><div class="t"><b>Boiler service code</b><span>Updated last week</span></div><span class="chip">Note</span></div>
+    <div class="r"><div class="tile" style="--c:#a45a3c">C</div><div class="t"><b>Cartaverde Energy</b><span>cartaverde.example</span></div><span class="chip">Login</span></div>
+    <div class="r"><div class="tile" style="--c:#6b5a8a">D</div><div class="t"><b>Driver's licence</b><span>Paolo Rossi</span></div><span class="chip">Identity</span></div>
+    <div class="r"><div class="tile" style="--c:#2f6f6a">F</div><div class="t"><b>Fieldnote</b><span>parzival</span></div><span class="chip">Login</span></div>
+    <div class="r"><div class="tile" style="--c:#7a6a4f">H</div><div class="t"><b>Home Wi-Fi</b><span>Network: Casa-5G</span></div><span class="chip">Note</span></div>
+    <div class="r"><div class="tile" style="--c:#8f3f4f">K</div><div class="t"><b>Kestrel Airlines</b><span>Frequent flyer 2291</span></div><span class="chip">Login</span></div>
+    <div class="r"><div class="tile" style="--c:#3f5f7f">M</div><div class="t"><b>Meridian Health</b><span>p.rossi@meridian.example</span></div><span class="chip">Login</span></div>
+    <div class="r"><div class="tile" style="--c:#5a6f3f">O</div><div class="t"><b>Orchard Market</b><span>orchard.example</span></div><span class="chip">Login</span></div>
+    <div class="r"><div class="tile" style="--c:#6a4f6f">P</div><div class="t"><b>Passport</b><span>Expires 2031</span></div><span class="chip">Identity</span></div>
+  </div>
+</section>
+<main class="detail">
+  <div class="dbar"><span class="crumb">All items</span><span class="crumb-sep">/</span><span class="crumb on">Northwind Bank</span></div>
+  <!--EDIT--><div style="display:none"><div class="ghost-btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>Edit</div></div>
+  <div class="card">
+    <div class="head"><div class="tile" style="--c:#3b6b8f">N</div>
+      <div><h1>Northwind Bank</h1><div class="meta"><span class="chip">Login</span><svg class="star" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6L12 16.8 6.6 19.6l1.1-6L3.2 9.4l6.1-.8z"/></svg>Favorite</div></div><div class="ghost-btn" style="margin-left:auto;align-self:flex-start"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>Edit</div></div>
+    <div class="sec"><div class="grp">
+      <div class="f hov"><div class="v"><label>Username</label><div class="val">p.rossi.demo</div></div><div class="act"><div class="pill">Copy</div></div></div>
+      <div class="f"><div class="v"><label>Password</label><div class="dots">••••••••••••</div></div><div class="act"><div class="pill">Reveal</div><div class="pill solid">Copy</div></div></div>
+      <div class="f"><div class="v"><label>One-time password</label><div class="otp">482<em></em>913</div></div>
+        <div class="cd"><div class="ring"><svg width="20" height="20" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" stroke="rgba(22,32,43,.1)" stroke-width="3"/><circle cx="18" cy="18" r="15" fill="none" stroke="#8a4b5e" stroke-width="3" stroke-linecap="round" stroke-dasharray="94.2" stroke-dashoffset="34" transform="rotate(-90 18 18)"/></svg></div><span>19 s</span></div><div class="act"><div class="pill">Copy</div></div></div>
+    </div></div>
+    <div class="sec"><div class="sk">Website</div><div class="grp"><div class="f"><div class="v"><a>northwind-bank.example</a></div><div class="act"><div class="pill">Open</div></div></div></div></div>
+    <div class="sec"><div class="sk">Notes</div><div class="grp"><div class="f"><div class="v notes">Branch in Via Roma. Card reader for transfers is in the desk drawer.</div></div></div></div>
+    <div class="sec"><div class="sk">Password health</div><div class="grp"><div class="f"><div class="v"><div class="val">Strong, 20 characters</div><label style="margin:2px 0 0">Not used on any other item</label></div><div class="bar"><i></i></div></div></div></div>
+    <div class="mod"><span>Last modified 3 November 2026</span><span>Created March 2024</span></div>
+  </div>
+</main>
+</div></body></html>

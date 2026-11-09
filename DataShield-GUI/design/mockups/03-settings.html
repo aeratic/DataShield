@@ -1,0 +1,160 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+<title>DataShield Settings</title>
+<style>
+@import url("../tokens.css");
+.app { display: grid; grid-template-columns: 232px minmax(0,1fr); grid-template-rows: 56px minmax(0,1fr); height: 100vh; min-width: 900px; }
+.top { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; padding: 0 16px 0 20px; border-bottom: 1px solid var(--line); background: var(--surface-2); }
+.brand { display: flex; align-items: center; gap: 10px; width: 196px; flex: none; }
+.brand img { height: 18px; }
+.brand-name { font-weight: 900; font-size: var(--fs-15); letter-spacing: var(--ls-title); }
+.brand-sep { width: 1px; height: 18px; background: var(--line-strong); }
+.vault-pill { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: var(--fs-14); }
+.vault-pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+.search { flex: 1; max-width: 560px; margin: 0 auto; }
+.seg { display: inline-flex; padding: 2px; border-radius: var(--r-pill); background: var(--chip-bg); }
+.seg b { font-size: var(--fs-11); font-weight: 600; letter-spacing: 0.08em; padding: 3px 10px; border-radius: var(--r-pill); color: var(--text-3); }
+.seg b.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+.side { background: var(--surface-2); border-right: 1px solid var(--line); padding: 14px 10px; display: flex; flex-direction: column; gap: 2px; overflow: auto; }
+.side .key { padding: 14px 12px 6px; }
+.side .key:first-child { padding-top: 2px; }
+.side .row .n { margin-left: auto; font-size: var(--fs-12); color: var(--text-4); font-variant-numeric: tabular-nums; font-weight: 500; }
+.side .row .icon { color: var(--text-3); }
+.side .row.is-on .icon { color: var(--text); }
+.side-foot { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); }
+
+.lt + .ld { display: none; }
+@media (prefers-color-scheme: dark) { .lt { display: none; } .lt + .ld { display: block; } }
+.content { overflow: auto; padding: 28px 40px 64px; }
+.content > * { max-width: 760px; }
+h1 { margin: 0; font-size: var(--fs-26); font-weight: 900; letter-spacing: var(--ls-display); }
+.lead { margin: 6px 0 0; color: var(--text-3); font-size: var(--fs-14); }
+section { margin-top: 36px; border-top: 2px solid var(--text); padding-top: 14px; }
+section h2 { margin: 0 0 4px; font-size: var(--fs-17); font-weight: 900; letter-spacing: var(--ls-title); display: flex; align-items: center; gap: 10px; }
+.s { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px 24px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.s b { font-size: var(--fs-14); font-weight: 700; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.s p { grid-column: 1; margin: 0; font-size: var(--fs-13); color: var(--text-3); line-height: var(--lh-body); }
+.s .ctl { grid-column: 2; grid-row: 1 / span 2; display: flex; align-items: center; gap: 8px; }
+.leak { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 8px; border-radius: var(--r-pill); font-size: 10.5px; font-weight: 600; letter-spacing: 0.16em; color: var(--danger); border: 1px solid currentColor; text-transform: uppercase; }
+.leak .icon { width: 12px; height: 12px; }
+.s.on-leak { box-shadow: inset 3px 0 0 var(--danger); padding-left: 14px; }
+.sel { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: var(--r-item); border: 1px solid var(--line-strong); font-size: var(--fs-13); font-weight: 600; background: var(--surface); }
+.small-input { width: 96px; height: 32px; }
+.wide-input { width: 260px; height: 32px; }
+.cmd { margin-top: 14px; background: var(--ae-night); color: var(--ae-paper); border-radius: var(--r-panel); border: 1px solid rgba(242,240,234,0.12); box-shadow: var(--shadow-window); overflow: hidden; }
+.cmd-tabs { display: flex; gap: 6px; padding: 0 14px; border-bottom: 1px solid rgba(242,240,234,0.1); }
+.cmd-tabs span { position: relative; padding: 12px 10px 10px; font-size: var(--fs-13); letter-spacing: 0.04em; color: rgba(242,240,234,0.45); }
+.cmd-tabs span.on { color: var(--ae-paper); }
+.cmd-tabs span.on::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px; background: var(--ae-ds-green); }
+.cmd-body { display: flex; gap: 12px; align-items: center; padding: 16px 18px; font-family: var(--font-mono); font-size: var(--fs-13); line-height: var(--lh-read); }
+.cmd-body code { flex: 1; background: none; padding: 0; color: rgba(242,240,234,0.75); }
+.cmd-body b { color: var(--ae-paper); font-weight: 600; }
+.cmd-body .icon-btn { color: rgba(242,240,234,0.45); }
+.cmd-body .icon-btn:hover { color: var(--ae-paper); background: rgba(242,240,234,0.08); }
+.cmd-note { padding: 0 18px 14px; font-size: var(--fs-12); color: rgba(242,240,234,0.5); }
+.status-line { display: flex; gap: 8px; align-items: center; font-size: var(--fs-12); color: var(--text-3); margin-top: 6px; }
+.status-line i { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+.nav-on { position: relative; }
+@media (max-width: 1000px) { .content { padding: 24px 24px 48px; } .wide-input { width: 200px; } }
+</style></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9Z"/></symbol>
+<symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/></symbol>
+<symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></symbol>
+<symbol id="i-card" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></symbol>
+<symbol id="i-note" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></symbol>
+<symbol id="i-id" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="11" r="2.5"/><path d="M5.5 17c.8-2 2-3 3.5-3s2.7 1 3.5 3M15 10h3M15 14h3"/></symbol>
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></symbol>
+<symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></symbol>
+<symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><path d="M4 12 20 4l-6 16-3-7z"/></symbol>
+<symbol id="i-import" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></symbol>
+<symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3 2 20h20Z"/><path d="M12 10v4M12 17v.5"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></symbol>
+<symbol id="i-sync" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5l2 2M20 12a8 8 0 0 1-14 5l-2-2M20 4v5h-5M4 20v-5h5"/></symbol>
+<symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></symbol>
+<symbol id="i-palette" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="16" cy="10" r="1"/></symbol>
+</svg>
+
+<div class="app">
+<header class="top">
+  <div class="brand"><img class="lt" src="../aeratic-mark.svg" alt=""><img class="ld" src="../aeratic-mark-light.svg" alt=""><span class="brand-name">DataShield</span><span class="brand-sep"></span><span class="vault-pill"><i class="dot" title="Unlocked"></i>Parzival</span></div>
+  <div class="input search"><svg class="icon"><use href="#i-search"/></svg><input placeholder="Search settings" aria-label="Search"><span class="seg" role="radiogroup" aria-label="Search mode"><b class="on">LITERAL</b><b class="">RAG</b></span><kbd>/</kbd></div>
+  <button class="btn btn-ghost btn-sm" title="Lock now (Ctrl L)"><svg class="icon"><use href="#i-lock"/></svg>Lock</button>
+</header>
+
+<nav class="side" aria-label="Settings sections">
+  <div class="key">Settings</div>
+  <a class="row"><svg class="icon"><use href="#i-gear"/></svg>General</a>
+  <a class="row"><svg class="icon"><use href="#i-palette"/></svg>Appearance</a>
+  <a class="row"><svg class="icon"><use href="#i-shield"/></svg>Security</a>
+  <a class="row"><svg class="icon"><use href="#i-sync"/></svg>Sync</a>
+  <a class="row is-on"><svg class="icon"><use href="#i-plug"/></svg>Agents &amp; API</a>
+  <a class="row"><svg class="icon"><use href="#i-globe"/></svg>Browser</a>
+  <div class="side-foot"><a class="row"><svg class="icon"><use href="#i-chev" style="transform:rotate(180deg);transform-origin:center"/></svg>Back to vault<span class="n"><kbd>Esc</kbd></span></a></div>
+</nav>
+<main class="content">
+  <div class="eyebrow">Vault Parzival</div>
+  <h1>Settings</h1>
+  <p class="lead">Changes save as you make them. Settings marked <span class="leak"><svg class="icon"><use href="#i-warn"/></svg>secret leaves</span> let a value travel outside DataShield.</p>
+
+  <section><h2>General</h2>
+    <div class="s"><b>Open on startup</b><p>Show the last vault you used when DataShield starts.</p><div class="ctl"><span class="switch on" role="switch" aria-checked="true"></span></div></div>
+    <div class="s"><b>Start at login</b><p>Run in the menu bar so the browser extension can reach it.</p><div class="ctl"><span class="switch" role="switch" aria-checked="false"></span></div></div>
+  </section>
+
+  <section><h2>Appearance</h2>
+    <div class="s"><b>Theme</b><p>Follows your system unless you pick one.</p><div class="ctl"><span class="seg"><b class="on">SYSTEM</b><b>LIGHT</b><b>DARK</b></span></div></div>
+    <div class="s"><b>Density</b><p>Compact fits more items in the list.</p><div class="ctl"><span class="seg"><b class="on">COMFORTABLE</b><b>COMPACT</b></span></div></div>
+  </section>
+
+  <section><h2>Security</h2>
+    <div class="s"><b>Auto-lock</b><p>Locks the vault after this much idle time. The key is wiped from memory.</p><div class="ctl"><span class="sel">5 minutes <svg class="icon" style="transform:rotate(90deg)"><use href="#i-chev"/></svg></span></div></div>
+    <div class="s"><b>Lock when the screen locks</b><p>Also locks on sleep and on user switch.</p><div class="ctl"><span class="switch on"></span></div></div>
+    <div class="s"><b>Clipboard wipe</b><p>Copied secrets are erased from the clipboard after this delay.</p><div class="ctl"><span class="sel">20 seconds <svg class="icon" style="transform:rotate(90deg)"><use href="#i-chev"/></svg></span></div></div>
+  </section>
+
+  <section><h2>Sync</h2>
+    <div class="s"><b>SSH host</b><p>The encrypted vault file is copied to this host. It never sees the master password.</p><div class="ctl"><div class="input wide-input"><input class="mono" value="backup.example.net:~/vaults" aria-label="SSH host"></div></div></div>
+    <div class="s"><b>SSH key</b><p>Key used for the copy. Kept by your SSH agent, not by DataShield.</p><div class="ctl"><span class="sel mono">~/.ssh/id_ed25519</span><button class="btn btn-ghost btn-sm">Change</button></div></div>
+    <div class="s"><b>Last sync</b><p>Pushed 3 minutes ago, no conflicts.</p><div class="ctl"><button class="btn btn-ghost btn-sm"><svg class="icon"><use href="#i-sync"/></svg>Sync now</button></div></div>
+  </section>
+
+  <section><h2>Agents &amp; API</h2>
+    <p class="lead" style="margin:0 0 4px">Local API for coding agents. Off by default. It listens on 127.0.0.1 only and every call needs the token.</p>
+    <div class="s"><b>Items RAG</b><p>Builds a local semantic index of item labels, usernames and notes. Passwords are never indexed.</p><div class="ctl"><span class="switch on"></span></div></div>
+    <div class="s"><b>Memo RAG</b><p>Builds a local semantic index of the Memorandum so search understands meaning.</p><div class="ctl"><span class="switch on"></span></div></div>
+    <div class="s"><b>Serve items</b><p>Agents can search item names and usernames. They see no secret values.</p><div class="ctl"><span class="switch on"></span></div></div>
+    <div class="s"><b>Serve memo</b><p>Agents can read Memorandum messages that match their search.</p><div class="ctl"><span class="switch"></span></div></div>
+    <div class="s"><b>API port</b><p>Change it only if another app already uses this port.</p><div class="ctl"><div class="input small-input"><input class="mono" value="7737" aria-label="API port"></div></div></div>
+    <div class="s on-leak"><b>API unlock <span class="leak"><svg class="icon"><use href="#i-warn"/></svg>secret leaves</span></b><p>An agent can unlock this vault with the master password it sends. The password passes through the agent.</p><div class="ctl"><span class="switch"></span></div></div>
+    <div class="s on-leak"><b>API reveal <span class="leak"><svg class="icon"><use href="#i-warn"/></svg>secret leaves</span></b><p>Agents can read passwords in clear text. They reach the agent and its model provider.</p><div class="ctl"><span class="switch on"></span></div></div>
+    <div class="s on-leak"><b>API TOTP <span class="leak"><svg class="icon"><use href="#i-warn"/></svg>secret leaves</span></b><p>Agents can read current one-time codes. A code is valid for up to 30 seconds.</p><div class="ctl"><span class="switch on"></span></div></div>
+    <div class="s on-leak"><b>Token file (MCP) <span class="leak"><svg class="icon"><use href="#i-warn"/></svg>secret leaves</span></b><p>Writes the API token to <code>~/Library/Application Support/DataShield/agent.json</code>. Any program running as you can read it.</p><div class="ctl"><span class="switch on"></span></div></div>
+    <div class="s" style="grid-template-columns:1fr;border-bottom:0"><b>Connect to Claude Code / Codex</b><p>Registers the DataShield MCP bridge. Run it once in a terminal, or press Connect.</p>
+      <div class="cmd" style="grid-column:1"><div class="cmd-tabs"><span class="on">Claude Code</span><span>Codex</span></div>
+        <div class="cmd-body"><code><b>claude mcp add</b> datashield -- datashield-tui mcp</code><button class="icon-btn" aria-label="Copy command"><svg class="icon"><use href="#i-copy"/></svg></button></div>
+        <div class="cmd-note">The bridge reads the token file. With API reveal off, agents get names and usernames only.</div></div>
+      <div style="display:flex;gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap"><button class="btn btn-ink btn-sm"><svg class="icon"><use href="#i-plug"/></svg>Connect</button><span class="status-line"><i></i>API listening on 127.0.0.1:7737</span></div>
+    </div>
+  </section>
+
+  <section><h2>Browser</h2>
+    <div class="s on-leak"><b>Login assist <span class="leak"><svg class="icon"><use href="#i-warn"/></svg>secret leaves</span></b><p>The paired extension fills logins on matching sites. Passwords are sent to the browser page you fill.</p><div class="ctl"><span class="switch on"></span></div></div>
+    <div class="s"><b>Pairing token</b><p>Paste it into the extension once. Regenerate to unpair every browser.</p><div class="ctl"><span class="sel mono">ds-pair-••••-••••</span><button class="icon-btn" aria-label="Copy token"><svg class="icon"><use href="#i-copy"/></svg></button><button class="btn btn-ghost btn-sm">Regenerate</button></div></div>
+    <div class="s"><b>Install extension</b><p>Chrome, Edge, Brave and Firefox.</p><div class="ctl"><button class="btn btn-ghost btn-sm"><svg class="icon"><use href="#i-link"/></svg>Get extension</button></div></div>
+  </section>
+</main>
+</div>
+</body></html>

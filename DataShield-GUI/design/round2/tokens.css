@@ -1,0 +1,13 @@
+/* DataShield GUI, round 2 tokens. Values from the Aeratic site (app/globals.css). */
+:root{
+  --ink:#16202b; --ink-2:#42505f; --ink-3:#7a7f86;
+  --sand:#efe9df; --sand-deep:#e6dfd2; --paper:#f7f4ee; --paper-2:#f2f0ea;
+  --plum:#8a4b5e; --plum-soft:rgba(138,75,94,.09); --gold:#d9a828;
+  --line:rgba(22,32,43,.08); --line-2:rgba(22,32,43,.13);
+  --hover:rgba(22,32,43,.045); --active:rgba(22,32,43,.075);
+  --shadow-card:0 1px 2px rgba(40,24,16,.05),0 8px 24px rgba(40,24,16,.06);
+  --shadow-row:0 1px 2px rgba(40,24,16,.06),0 4px 12px rgba(40,24,16,.05);
+  --shadow-window:0 30px 80px rgba(40,24,16,.18),0 2px 6px rgba(40,24,16,.08);
+  --r-row:10px; --r-card:14px; --r-panel:18px; --r-window:16px;
+  --sans:"Archivo","Helvetica Neue",Arial,sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
