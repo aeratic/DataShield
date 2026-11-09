@@ -18,10 +18,10 @@ app="$out/DataShield.app"
 kitty_app="${KITTY_APP:-/Applications/kitty.app}"
 [[ -d "$kitty_app" ]] || { echo "kitty.app not found at $kitty_app (set KITTY_APP=...)" >&2; exit 1; }
 bin="$root/target/release/datashield-tui"
-if [[ ! -x "$bin" ]]; then
-    echo "building release binary…" >&2
-    (cd "$root" && cargo build --release -p datashield-tui)
-fi
+# ALWAYS build: cargo is the one that knows whether the binary is current. A
+# "build only if missing" here once shipped a dmg with a week-old binary.
+echo "building release binary…" >&2
+(cd "$root" && cargo build --release -p datashield-tui)
 version="$(grep -m1 '^version' "$root/DataShield-TUI/Cargo.toml" | sed 's/.*"\(.*\)"/\1/')"
 
 # ---- assemble ----------------------------------------------------------
