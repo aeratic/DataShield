@@ -87,6 +87,9 @@ pub struct ApiPolicy {
     pub allow_unlock: bool,
     /// `POST /reveal` is on offer (`settings.api_reveal`).
     pub allow_reveal: bool,
+    /// `POST /totp` is on offer (`settings.api_totp`): the 6-digit code of
+    /// the moment, never the seed.
+    pub allow_totp: bool,
     /// The `/login/*` endpoints are on offer (`settings.login_assist`) — the
     /// browser extension's door (see `docs/LOGIN-ASSIST.md`).
     pub allow_login: bool,
@@ -104,6 +107,7 @@ impl Default for ApiPolicy {
         ApiPolicy {
             allow_unlock: false,
             allow_reveal: false,
+            allow_totp: false,
             allow_login: false,
             session_ttl: None,
             lang: Lang::default(),
@@ -200,6 +204,35 @@ pub struct LoginEntry {
     /// The item's TOTP seed, when it has one (`/login/totp` turns it into the
     /// code of the moment; the seed itself never leaves).
     pub totp: Option<Zeroizing<String>>,
+}
+
+/// One item's TOTP seed, as `/totp` turns it into a code. No `Debug`/`Clone`:
+/// the seed is a secret (the `RevealField` rule) — only the 6 digits leave.
+pub struct TotpEntry {
+    pub id: String,
+    pub label: String,
+    /// Wiped when this drops.
+    pub seed: Zeroizing<String>,
+}
+
+/// Every item of `items` that carries a TOTP seed — a login or not (a bank
+/// card with a 2FA row counts). The one builder both the admin snapshot and a
+/// session go through.
+pub fn totp_entries(items: &[Item]) -> Vec<TotpEntry> {
+    items
+        .iter()
+        .filter_map(|item| {
+            let seed = item
+                .fields
+                .iter()
+                .find(|f| crate::clipboard::is_totp_field(f) && !f.value.is_empty())?;
+            Some(TotpEntry {
+                id: item.id.clone(),
+                label: item.label.clone(),
+                seed: Zeroizing::new(seed.value.as_str().to_string()),
+            })
+        })
+        .collect()
 }
 
 /// The entries of `items` that CAN log somebody in: a website, a user row and
@@ -340,6 +373,9 @@ pub struct ApiIndex {
     /// The open TUI vault's logins — filled by the app ONLY while
     /// `settings.login_assist` is on, and read by nothing but `/login/*`.
     pub logins: Vec<LoginEntry>,
+    /// The open TUI vault's TOTP seeds — filled by the app ONLY while
+    /// `settings.api_totp` is on, and read by nothing but `/totp`.
+    pub totps: Vec<TotpEntry>,
     /// Whether a vault is open in the TUI at all — what `/login/info` says,
     /// so the extension can tell "nothing for this site" from "locked".
     pub vault_open: bool,
@@ -780,6 +816,7 @@ fn handle(mut request: tiny_http::Request, ctx: &Ctx) {
         "/search" => !extension,
         "/unlock" => policy.allow_unlock && matches!(auth, Auth::Admin),
         "/reveal" => policy.allow_reveal && !extension,
+        "/totp" => policy.allow_totp && !extension,
         "/lock" => matches!(auth, Auth::Session(_)),
         // the extension's three doors: for every kind of token, but only
         // while the user has them on
@@ -812,6 +849,7 @@ fn handle(mut request: tiny_http::Request, ctx: &Ctx) {
         "/search" => run_search(ctx, &auth, &policy, &body),
         "/unlock" => run_unlock(ctx, &policy, &body),
         "/reveal" => run_reveal(ctx, &auth, &body),
+        "/totp" => run_totp(ctx, &auth, &body),
         "/lock" => run_lock(ctx, &auth),
         "/login/match" => run_login_match(ctx, &auth, &body),
         "/login/fill" => run_login_fill(ctx, &auth, &body),
@@ -1454,6 +1492,40 @@ fn run_reveal(ctx: &Ctx, auth: &Auth, body: &str) -> Result<serde_json::Value, (
     }
 }
 
+/// `POST /totp {id}`: the one-time code of the moment for an item with a
+/// TOTP seed, and how long it stays valid — out of the open TUI vault's
+/// snapshot (admin) or the session's own content. The seed never leaves; an
+/// item without one is a 404 like an unknown id, so the answer never says
+/// which of the two it was.
+#[derive(Deserialize)]
+struct TotpRequest {
+    id: String,
+}
+
+fn run_totp(ctx: &Ctx, auth: &Auth, body: &str) -> Result<serde_json::Value, (u16, &'static str)> {
+    let request: TotpRequest = serde_json::from_str(body).map_err(|_| (400u16, "bad-request"))?;
+    let answer = |entries: &[TotpEntry]| -> Result<serde_json::Value, (u16, &'static str)> {
+        let entry = entries.iter().find(|e| e.id == request.id).ok_or((404u16, "not-found"))?;
+        let (code, left) = crate::totp::code_now(&entry.seed).ok_or((404u16, "not-found"))?;
+        Ok(serde_json::json!({ "id": entry.id, "label": entry.label, "code": code, "seconds_left": left }))
+    };
+    match auth {
+        Auth::Admin => {
+            let guard = ctx.index.read().map_err(|_| (503u16, "unavailable"))?;
+            answer(&guard.totps)
+        }
+        Auth::Session(token) => {
+            let sessions = ctx.sessions.read().map_err(|_| (503u16, "unavailable"))?;
+            let session = sessions
+                .iter()
+                .find(|s| token_matches(&s.token, token))
+                .ok_or((401u16, "unauthorized"))?;
+            answer(&totp_entries(&session.content.items))
+        }
+        Auth::Extension => Err((404, "not-found")), // (never routed here)
+    }
+}
+
 /// One item's fields as JSON — `value` for everything but a picture, whose
 /// payload is replaced by its size. An unknown `field` name is a 404, not an
 /// empty list: an empty list would read as "that field is blank".
@@ -1705,6 +1777,7 @@ mod tests {
             // value in here at all and there is nothing for a bug to send.
             reveal: Vec::new(),
             logins: Vec::new(),
+            totps: Vec::new(),
             vault_open: true,
         }
     }
@@ -1935,7 +2008,14 @@ mod tests {
     }
 
     fn policy(allow_unlock: bool, allow_reveal: bool, ttl: Option<Duration>) -> ApiPolicy {
-        ApiPolicy { allow_unlock, allow_reveal, allow_login: false, session_ttl: ttl, lang: Lang::En }
+        ApiPolicy {
+            allow_unlock,
+            allow_reveal,
+            allow_totp: false,
+            allow_login: false,
+            session_ttl: ttl,
+            lang: Lang::En,
+        }
     }
 
     /// A server over a real vault directory, with an engine but an EMPTY
@@ -2595,6 +2675,43 @@ mod tests {
         assert_eq!(serde_json::from_str::<serde_json::Value>(&body).unwrap()["password"], SECRET);
         server.stop();
     }
+    /// `/totp` is its own door: on its own switch, out of its own snapshot
+    /// member, 6 digits out and never the seed — and gone (404) when off.
+    #[test]
+    fn totp_endpoint_hands_out_the_code_of_the_moment_and_only_on_its_own_switch() {
+        let _guard = port_guard();
+        let seed = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
+        let index = || ApiIndex {
+            totps: vec![TotpEntry {
+                id: "i1".to_string(),
+                label: "Acme".to_string(),
+                seed: Zeroizing::new(seed.to_string()),
+            }],
+            ..ApiIndex::default()
+        };
+        // switch off: the endpoint does not exist
+        let server = ApiServer::start(0, index(), PathBuf::new(), ApiPolicy::default()).expect("bound");
+        let token = server.token();
+        let (status, _) = probe(server.port(), "POST", "/totp", Some(&token), Some(r#"{"id":"i1"}"#));
+        assert_eq!(status, 404);
+        // switch on: the code of the moment, the label, the seconds — no seed
+        server.set_policy(ApiPolicy { allow_totp: true, ..ApiPolicy::default() });
+        let (status, body) = probe(server.port(), "POST", "/totp", Some(&token), Some(r#"{"id":"i1"}"#));
+        assert_eq!(status, 200, "{body}");
+        let json: serde_json::Value = serde_json::from_str(&body).unwrap();
+        assert_eq!(json["id"], "i1");
+        assert_eq!(json["label"], "Acme");
+        assert_eq!(json["code"].as_str().unwrap().len(), 6);
+        assert!(json["seconds_left"].as_u64().unwrap() <= 30);
+        assert!(!body.contains(seed), "the seed never leaves");
+        // an unknown id, and an item without a seed, read the same
+        let (status, _) = probe(server.port(), "POST", "/totp", Some(&token), Some(r#"{"id":"nope"}"#));
+        assert_eq!(status, 404);
+        let port = server.port();
+        server.stop();
+        assert!(wait_port_closed(port));
+    }
+
     #[test]
     fn info_wake_totp_and_save_speak_for_the_app() {
         let _guard = port_guard();

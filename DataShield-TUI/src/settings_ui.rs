@@ -83,6 +83,8 @@ pub enum Row {
     ApiVaultUnlock,
     /// Allow `POST /reveal` — the one endpoint secret values leave through.
     ApiReveal,
+    /// `/totp`: the one-time code of the moment for an agent, never the seed.
+    ApiTotp,
     /// Idle expiry of an API session, gated on [`Row::ApiVaultUnlock`].
     ApiSessionTtl,
     /// Read-only: the first characters of the session token, so the user can
@@ -114,7 +116,7 @@ pub enum Row {
 /// rules — the vault-list verbs, then the in-vault ones, closing with the
 /// settings verb that is bound on both pages. A test keeps the two lists in
 /// step, and each row under the rule for the page it fires on.
-pub const ALL_ROWS: [(Section, Row); 44] = [
+pub const ALL_ROWS: [(Section, Row); 45] = [
     (Section::General, Row::Language),
     (Section::General, Row::VaultCount),
     (Section::Tui, Row::Theme),
@@ -135,6 +137,7 @@ pub const ALL_ROWS: [(Section, Row); 44] = [
     (Section::Rag, Row::ApiPort),
     (Section::Rag, Row::ApiVaultUnlock),
     (Section::Rag, Row::ApiReveal),
+    (Section::Rag, Row::ApiTotp),
     (Section::Rag, Row::ApiSessionTtl),
     (Section::Rag, Row::ApiToken),
     (Section::Rag, Row::ApiTokenFile),
@@ -197,6 +200,7 @@ impl Row {
             Row::ApiPort => Key::SettingLabelApiPort,
             Row::ApiVaultUnlock => Key::SettingLabelApiUnlock,
             Row::ApiReveal => Key::SettingLabelApiReveal,
+            Row::ApiTotp => Key::SettingLabelApiTotp,
             Row::ApiSessionTtl => Key::SettingLabelApiSessionTtl,
             Row::ApiToken => Key::SettingLabelApiToken,
             Row::ApiTokenFile => Key::SettingLabelApiTokenFile,
@@ -231,6 +235,7 @@ impl Row {
             Row::ApiPort => Key::SettingHintApiPort,
             Row::ApiVaultUnlock => Key::SettingHintApiUnlock,
             Row::ApiReveal => Key::SettingHintApiReveal,
+            Row::ApiTotp => Key::SettingHintApiTotp,
             Row::ApiSessionTtl => Key::SettingHintApiSessionTtl,
             Row::ApiToken => Key::SettingHintApiToken,
             Row::ApiTokenFile => Key::SettingHintApiTokenFile,
@@ -419,6 +424,7 @@ impl SettingsState {
                 }
             }
             Row::ApiReveal => d.api_reveal = !d.api_reveal,
+            Row::ApiTotp => d.api_totp = !d.api_totp,
             Row::ApiSessionTtl => {
                 d.api_session_ttl = cycle_enum(&ApiSessionTtl::ALL, d.api_session_ttl, delta)
             }

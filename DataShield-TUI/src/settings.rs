@@ -269,6 +269,12 @@ pub struct Settings {
     /// loopback. Off out of the box; every other endpoint stays non-secret
     /// whatever this says.
     pub api_reveal: bool,
+    /// Allow `POST /totp`: an agent may ask for the 6-digit one-time code of
+    /// the moment of an item that has a TOTP seed. The seed never leaves, and
+    /// a code is worth 30 seconds — but it IS the second factor, so this is
+    /// its own switch, off out of the box, and not a side effect of the
+    /// browser extension's `login_assist`.
+    pub api_totp: bool,
     /// Idle expiry stamped on an API session (read through
     /// [`Settings::api_session_secs`], never off this field).
     pub api_session_ttl: ApiSessionTtl,
@@ -330,6 +336,7 @@ impl Default for Settings {
             api_port: API_PORT_DEFAULT,
             api_vault_unlock: false,
             api_reveal: false,
+            api_totp: false,
             api_session_ttl: ApiSessionTtl::default(),
             api_token_file: false,
             login_assist: false,

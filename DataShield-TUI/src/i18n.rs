@@ -477,6 +477,9 @@ pub enum Key<'a> {
     SettingLabelApiSessionTtl,
     SettingHintApiUnlock,
     SettingHintApiReveal,
+    /// The `/totp` row: the code of the moment for an agent, never the seed.
+    SettingLabelApiTotp,
+    SettingHintApiTotp,
     SettingHintApiSessionTtl,
     /// The `agent.json` row: the admin token on disk for `datashield-tui mcp`.
     SettingLabelApiTokenFile,
@@ -1749,6 +1752,20 @@ pub fn t(lang: Lang, key: &Key) -> String {
         Key::SettingLabelApiReveal => match lang {
             Lang::En => "API reveal".into(),
             Lang::It => "svela da API".into(),
+        },
+        Key::SettingLabelApiTotp => match lang {
+            Lang::En => "API TOTP".into(),
+            Lang::It => "TOTP da API".into(),
+        },
+        Key::SettingHintApiTotp => match lang {
+            Lang::En => {
+                "allow /totp: an agent gets the 6-digit one-time code of an item — never the seed — which IS your second factor for 30 seconds"
+                    .into()
+            }
+            Lang::It => {
+                "abilita /totp: un agente ottiene il codice usa e getta a 6 cifre di una voce — mai il seed — che per 30 secondi È il tuo secondo fattore"
+                    .into()
+            }
         },
         Key::SettingLabelApiSessionTtl => match lang {
             Lang::En => "session expiry".into(),

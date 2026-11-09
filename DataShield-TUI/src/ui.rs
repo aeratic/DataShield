@@ -3827,6 +3827,7 @@ fn settings_value(app: &App, state: &SettingsState, row: Row, lang: Lang) -> Str
         Row::ApiPort => d.api_port.to_string(),
         Row::ApiVaultUnlock => toggle_label(lang, d.api_vault_unlock),
         Row::ApiReveal => toggle_label(lang, d.api_reveal),
+        Row::ApiTotp => toggle_label(lang, d.api_totp),
         // the expiry reads "off" while `/unlock` is off, whatever the field
         // underneath says — exactly what the server will make of it (see
         // `Settings::api_session_secs`), and the exposure rows' own grammar.

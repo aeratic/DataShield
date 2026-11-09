@@ -41,8 +41,9 @@ talks to it over `127.0.0.1`.
 
    Codex: `codex mcp add datashield -- datashield-tui mcp`.
 
-Tools: `datashield_search`, `datashield_totp`, `datashield_reveal` (off until
-you switch *API reveal* on) and `datashield_status`. Lock or close the vault
+Tools: `datashield_search`, `datashield_totp` (off until you switch *API
+TOTP* on), `datashield_reveal` (off until you switch *API reveal* on) and
+`datashield_status`. Lock or close the vault
 and every tool answers *vault-locked*. Details in [docs/MCP.md](docs/MCP.md).
 
 ## Build from source

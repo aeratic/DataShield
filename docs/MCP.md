@@ -19,10 +19,11 @@ vault, the key or the file.
      memo** → on, for what you want searchable.
    - **token file (MCP)** → on. This is the switch that makes the bridge work
      without copy-paste (see *Where the token lives*).
+   - **API TOTP** → on if you want the agent to get one-time codes. It
+     serves the 6-digit code of the moment and never the seed — but that code
+     is your second factor for 30 seconds, so it has its own switch.
    - **API reveal** stays off unless you want the agent to read secret
-     values (passwords, TOTP seeds). `datashield_totp` does NOT need it: the
-     6-digit code is served without the seed, through **login assist**
-     (section `BROWSER`).
+     values (passwords, TOTP seeds).
 3. Register the bridge with your agent. Once per machine:
 
    ```sh
@@ -48,7 +49,7 @@ and the agent asks you to open it.
 |---|---|---|
 | `datashield_status` | is DataShield up, is this agent authorized | token file |
 | `datashield_search` | search items (`scope: items`) or the Memorandum (`scope: memo`); `mode: literal\|rag`, `k` ≤ 50 | serve items / serve memo |
-| `datashield_totp` | the current one-time code of an item + seconds left; the seed never leaves | login assist |
+| `datashield_totp` | the current one-time code of an item + seconds left; the seed never leaves | API TOTP |
 | `datashield_reveal` | the fields of one item, **secret values included**; `field` narrows to one | API reveal |
 
 `datashield_search` never returns a secret value: only labels, categories,

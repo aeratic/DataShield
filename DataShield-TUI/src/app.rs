@@ -4275,6 +4275,11 @@ impl App {
             index.logins = crate::api::login_entries(vault.items());
             index.vault_open = true;
         }
+        // …and, ONLY while `api_totp` is on, the seeds `/totp` turns into a
+        // code (the third such line, same guard shape; the seed stays here)
+        if self.settings.api_totp {
+            index.totps = crate::api::totp_entries(vault.items());
+        }
         index
     }
 
@@ -4283,6 +4288,7 @@ impl App {
         crate::api::ApiPolicy {
             allow_unlock: self.settings.api_vault_unlock,
             allow_reveal: self.settings.api_reveal,
+            allow_totp: self.settings.api_totp,
             allow_login: self.settings.login_assist,
             // read through the gate, never off the raw field
             session_ttl: self.settings.api_session_secs().map(std::time::Duration::from_secs),

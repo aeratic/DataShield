@@ -65,7 +65,7 @@ fn tools() -> Value {
         },
         {
             "name": "datashield_totp",
-            "description": "The current 6-digit one-time code of an item that has a TOTP seed, and how many seconds it stays valid. The seed itself never leaves. Needs 'login assist' on in DataShield's settings.",
+            "description": "The current 6-digit one-time code of an item that has a TOTP seed, and how many seconds it stays valid. The seed itself never leaves. Only works when the user has switched 'API TOTP' on in DataShield's settings (RAG / API section).",
             "inputSchema": {
                 "type": "object",
                 "properties": { "id": { "type": "string", "description": "The item id from datashield_search." } },
@@ -164,8 +164,8 @@ fn call(params: &Value, agent_file: &std::path::Path) -> Result<Value, (i64, Str
         }
         "datashield_totp" => {
             let body = json!({ "id": args.get("id") });
-            post(agent_file, "/login/totp", &body).map(pretty).map_err(|e| match e.as_str() {
-                "not-found" => "not-found: either no item has that id, it has no TOTP, or 'login assist' is off in DataShield's settings (BROWSER section).".to_string(),
+            post(agent_file, "/totp", &body).map(pretty).map_err(|e| match e.as_str() {
+                "not-found" => "not-found: either no item has that id, it has no TOTP, or 'API TOTP' is off in DataShield's settings (RAG / API section) — ask the user to switch it on if they want one-time codes.".to_string(),
                 _ => e,
             })
         }
