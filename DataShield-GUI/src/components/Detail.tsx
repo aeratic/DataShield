@@ -1,0 +1,221 @@
+import { useEffect, useState } from "react";
+import { api, type FieldView, type ItemDetail } from "../api";
+import { categoryChip, errorText, fieldLabel, longDate, t } from "../strings";
+import { IconEdit, IconStarFilled } from "./Icons";
+import { Tile } from "./Tile";
+
+type Notify = (msg: string) => void;
+
+// Revealed values live only in this component's state; it is keyed by item,
+// so switching item or locking unmounts it and the values are gone.
+export function Detail({ itemId, notify }: { itemId: string; notify: Notify }) {
+  const [item, setItem] = useState<ItemDetail | null>(null);
+  const [revealed, setRevealed] = useState<Record<number, string>>({});
+
+  useEffect(() => {
+    let live = true;
+    api.detail(itemId).then((d) => live && setItem(d), (e) => notify(errorText(e)));
+    return () => {
+      live = false;
+    };
+  }, [itemId, notify]);
+
+  if (!item) return null;
+
+  const by = (role: FieldView["role"]) => item.fields.filter((f) => f.role === role);
+  const main = [...by("username"), ...by("password"), ...by("totp")];
+  const sites = by("website");
+  const notes = by("notes");
+  const others = by("other");
+
+  async function toggle(f: FieldView) {
+    if (revealed[f.index] !== undefined) {
+      setRevealed(({ [f.index]: _gone, ...rest }) => rest);
+      return;
+    }
+    try {
+      const v = await api.reveal(item!.id, f.index);
+      setRevealed((r) => ({ ...r, [f.index]: v }));
+    } catch (e) {
+      notify(errorText(e));
+    }
+  }
+
+  const row = (f: FieldView, solidCopy = false) =>
+    f.role === "totp" && f.totpValid ? (
+      <TotpRow key={f.index} itemId={item.id} field={f} notify={notify} />
+    ) : (
+      <FieldRow key={f.index} itemId={item.id} field={f} revealed={revealed[f.index]} onToggle={() => toggle(f)} solidCopy={solidCopy} notify={notify} />
+    );
+
+  return (
+    <div className="card">
+      <div className="head">
+        <Tile label={item.label} />
+        <div style={{ minWidth: 0 }}>
+          <h1>{item.label}</h1>
+          <div className="meta">
+            <span className="chip">{categoryChip(item.category)}</span>
+            {item.favorite && (
+              <>
+                <span className="star"><IconStarFilled /></span>
+                {t.detail.favorite}
+              </>
+            )}
+          </div>
+        </div>
+        <button className="ghost-btn" disabled title={t.access.soon}>
+          <IconEdit /> {t.detail.edit}
+        </button>
+      </div>
+
+      {main.length > 0 && (
+        <div className="sec">
+          <div className="grp">{main.map((f) => row(f, f.role === "password"))}</div>
+        </div>
+      )}
+
+      {sites.length > 0 && (
+        <div className="sec">
+          <div className="sk key">{t.detail.website}</div>
+          <div className="grp">
+            {sites.map((f) => (
+              <div className="f" key={f.index}>
+                <div className="v">
+                  <button className="link" onClick={() => api.openWebsite(item.id, f.index).catch((e) => notify(errorText(e)))}>
+                    {f.value}
+                  </button>
+                </div>
+                <div className="act">
+                  <button className="pill" onClick={() => api.openWebsite(item.id, f.index).catch((e) => notify(errorText(e)))}>
+                    {t.detail.open}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {notes.map((f) => (
+        <div className="sec" key={f.index}>
+          <div className="sk key">{f.key === "notes" ? t.detail.notes : fieldLabel(f.key, f.label)}</div>
+          <div className="grp">
+            {f.secret ? (
+              row(f)
+            ) : (
+              <div className="f">
+                <div className="v"><div className="val notes pre">{f.value}</div></div>
+              </div>
+            )}
+          </div>
+        </div>
+      ))}
+
+      {others.length > 0 && (
+        <div className="sec">
+          <div className="sk key">{t.detail.otherFields}</div>
+          <div className="grp">{others.map((f) => row(f))}</div>
+        </div>
+      )}
+
+      {(item.modified || item.created) && (
+        <div className="mod">
+          <span>{item.modified ? t.detail.lastModified(longDate(item.modified)) : ""}</span>
+          <span>{item.created ? t.detail.created(longDate(item.created)) : ""}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function useCopy(itemId: string, index: number, notify: Notify) {
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    if (!done) return;
+    const h = setTimeout(() => setDone(false), 1600);
+    return () => clearTimeout(h);
+  }, [done]);
+  const copy = () =>
+    api.copy(itemId, index).then(
+      () => {
+        setDone(true);
+        notify(t.detail.copiedToast);
+      },
+      (e) => notify(errorText(e)),
+    );
+  return [done, copy] as const;
+}
+
+function FieldRow({ itemId, field, revealed, onToggle, solidCopy, notify }: {
+  itemId: string; field: FieldView; revealed?: string; onToggle: () => void; solidCopy: boolean; notify: Notify;
+}) {
+  const [done, copy] = useCopy(itemId, field.index, notify);
+  const picture = field.kind === "image";
+  const mono = ["password", "pin", "card_number"].includes(field.kind) || field.key.includes("key");
+  const multiline = field.kind === "note";
+  let body;
+  if (picture) body = <div className="val notes">{t.detail.picture}</div>;
+  else if (!field.secret) body = <div className={`val${multiline ? " pre notes" : ""}`}>{field.value}</div>;
+  else if (revealed !== undefined) body = <div className={`val${mono ? " mono" : ""}${multiline ? " pre" : ""}`}>{revealed}</div>;
+  else body = <div className="dots" aria-label="hidden">••••••••••••</div>;
+
+  return (
+    <div className="f">
+      <div className="v">
+        <span className="lab">{fieldLabel(field.key, field.label)}</span>
+        {body}
+      </div>
+      {!picture && (
+        <div className="act">
+          {field.secret && field.revealable && (
+            <button className="pill" onClick={onToggle}>{revealed !== undefined ? t.detail.hide : t.detail.reveal}</button>
+          )}
+          <button className={`pill${solidCopy ? " solid" : ""}${done ? " done" : ""}`} onClick={copy}>
+            {done ? t.detail.copied : t.detail.copy}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const CIRC = 2 * Math.PI * 15;
+
+function TotpRow({ itemId, field, notify }: { itemId: string; field: FieldView; notify: Notify }) {
+  const [now, setNow] = useState<{ code: string; remaining: number } | null>(null);
+  const [done, copy] = useCopy(itemId, field.index, notify);
+
+  useEffect(() => {
+    let live = true;
+    const tick = () => api.totp(itemId, field.index).then((r) => live && setNow(r), () => live && setNow(null));
+    tick();
+    const h = setInterval(tick, 1000);
+    return () => {
+      live = false;
+      clearInterval(h);
+    };
+  }, [itemId, field.index]);
+
+  const code = now?.code ?? "------";
+  const remaining = now?.remaining ?? 30;
+  return (
+    <div className="f">
+      <div className="v">
+        <span className="lab">{field.key === "totp" ? t.detail.oneTimePassword : fieldLabel(field.key, field.label)}</span>
+        <div className="otp">{code.slice(0, 3)}<em />{code.slice(3)}</div>
+      </div>
+      <div className="cd">
+        <svg className="ring" width="20" height="20" viewBox="0 0 36 36" aria-hidden="true">
+          <circle className="track" cx="18" cy="18" r="15" fill="none" strokeWidth="3" />
+          <circle className="prog" cx="18" cy="18" r="15" fill="none" strokeWidth="3" strokeLinecap="round"
+            strokeDasharray={CIRC} strokeDashoffset={CIRC * (1 - remaining / 30)} transform="rotate(-90 18 18)" />
+        </svg>
+        <span>{t.detail.seconds(remaining)}</span>
+      </div>
+      <div className="act">
+        <button className={`pill${done ? " done" : ""}`} onClick={copy}>{done ? t.detail.copied : t.detail.copy}</button>
+      </div>
+    </div>
+  );
+}

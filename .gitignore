@@ -12,3 +12,7 @@
 /extension/dist/
 # design working files stay local
 /DataShield-TUI/design-screens/
+# GUI frontend output
+/DataShield-GUI/node_modules/
+/DataShield-GUI/dist/
+/DataShield-GUI/src-tauri/gen/

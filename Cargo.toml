@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["DataShield-Core", "DataShield-TUI"]
+members = ["DataShield-Core", "DataShield-TUI", "DataShield-GUI/src-tauri"]
 
 [profile.release]
 lto = true
