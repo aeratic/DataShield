@@ -3842,6 +3842,7 @@ fn settings_value(app: &App, state: &SettingsState, row: Row, lang: Lang) -> Str
             .as_ref()
             .map(|s| s.token_hint())
             .unwrap_or_else(|| "\u{2014}".to_string()),
+        Row::ApiTokenFile => toggle_label(lang, d.api_token_file),
         Row::LoginAssist => toggle_label(lang, d.login_assist),
         // detected once, when the page opened (see `App::open_settings`): a
         // `xdg-settings` spawn per frame would be a steady drip of processes
@@ -4190,6 +4191,7 @@ mod tests {
             // empty and never filled: no test downloads a model (the RAG tests
             // swap in `MockEmbedder` instead — see `app.use_mock_rag()`).
             models_dir: dir.path().join("models"),
+            agent_file: dir.path().join("agent.json"),
         }
     }
 

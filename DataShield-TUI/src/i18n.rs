@@ -478,6 +478,9 @@ pub enum Key<'a> {
     SettingHintApiUnlock,
     SettingHintApiReveal,
     SettingHintApiSessionTtl,
+    /// The `agent.json` row: the admin token on disk for `datashield-tui mcp`.
+    SettingLabelApiTokenFile,
+    SettingHintApiTokenFile,
     /// Why the session-expiry row is frozen: `/unlock` is off, so there is no
     /// session for it to expire.
     SettingHintApiNeedsUnlock,
@@ -1719,6 +1722,20 @@ pub fn t(lang: Lang, key: &Key) -> String {
             Lang::En => "this session's token — copy the whole one with the `ragtoken` command".into(),
             Lang::It => {
                 "il token di questa sessione — copialo per intero con il comando `ragtoken`".into()
+            }
+        },
+        Key::SettingLabelApiTokenFile => match lang {
+            Lang::En => "token file (MCP)".into(),
+            Lang::It => "file token (MCP)".into(),
+        },
+        Key::SettingHintApiTokenFile => match lang {
+            Lang::En => {
+                "keep the API token in agent.json (owner-only) while the server is up, so `datashield-tui mcp` finds it — any process running as you can read it"
+                    .into()
+            }
+            Lang::It => {
+                "tieni il token API in agent.json (solo tuo utente) finché il server è attivo, così `datashield-tui mcp` lo trova — ogni processo del tuo utente può leggerlo"
+                    .into()
             }
         },
         Key::SettingHintApiNeedsRag => match lang {

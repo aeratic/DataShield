@@ -7,6 +7,10 @@
 # lets window managers place/style it like a standalone application.
 set -euo pipefail
 
+# `datashield mcp` is the MCP bridge for a local agent: stdin/stdout, no
+# terminal window. It goes straight to the binary found below.
+mcp_mode=0; [[ "${1:-}" == "mcp" ]] && mcp_mode=1
+
 # config next to this script, or installed under XDG config
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 conf="${DATASHIELD_TERM_CONF:-}"
@@ -33,6 +37,8 @@ if [[ -z "$bin" ]]; then
     echo "datashield-tui not found — install it with: cargo install --path ." >&2
     exit 1
 fi
+
+[[ "$mcp_mode" == 1 ]] && exec "$bin" "$@"
 
 # the app senses its own terminal (enables the faint backdrop rain, etc.)
 export DATASHIELD_OWN_TERM=1

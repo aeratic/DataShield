@@ -89,6 +89,8 @@ pub enum Row {
     /// tell which one is live. The FULL token only ever leaves through the
     /// `ragtoken` command (the clipboard path, timed wipe included).
     ApiToken,
+    /// `agent.json`: the admin token on disk for a local MCP agent.
+    ApiTokenFile,
     // The browser extension (see `docs/LOGIN-ASSIST.md`).
     /// Allow the extension to fetch an item's username + password.
     LoginAssist,
@@ -112,7 +114,7 @@ pub enum Row {
 /// rules — the vault-list verbs, then the in-vault ones, closing with the
 /// settings verb that is bound on both pages. A test keeps the two lists in
 /// step, and each row under the rule for the page it fires on.
-pub const ALL_ROWS: [(Section, Row); 43] = [
+pub const ALL_ROWS: [(Section, Row); 44] = [
     (Section::General, Row::Language),
     (Section::General, Row::VaultCount),
     (Section::Tui, Row::Theme),
@@ -135,6 +137,7 @@ pub const ALL_ROWS: [(Section, Row); 43] = [
     (Section::Rag, Row::ApiReveal),
     (Section::Rag, Row::ApiSessionTtl),
     (Section::Rag, Row::ApiToken),
+    (Section::Rag, Row::ApiTokenFile),
     (Section::Browser, Row::LoginAssist),
     (Section::Browser, Row::BrowserDetected),
     (Section::Browser, Row::InstallExtension),
@@ -196,6 +199,7 @@ impl Row {
             Row::ApiReveal => Key::SettingLabelApiReveal,
             Row::ApiSessionTtl => Key::SettingLabelApiSessionTtl,
             Row::ApiToken => Key::SettingLabelApiToken,
+            Row::ApiTokenFile => Key::SettingLabelApiTokenFile,
             Row::LoginAssist => Key::SettingLabelLoginAssist,
             Row::BrowserDetected => Key::SettingLabelBrowser,
             Row::InstallExtension => Key::SettingLabelInstallExtension,
@@ -229,6 +233,7 @@ impl Row {
             Row::ApiReveal => Key::SettingHintApiReveal,
             Row::ApiSessionTtl => Key::SettingHintApiSessionTtl,
             Row::ApiToken => Key::SettingHintApiToken,
+            Row::ApiTokenFile => Key::SettingHintApiTokenFile,
             Row::LoginAssist => Key::SettingHintLoginAssist,
             Row::BrowserDetected => Key::SettingHintBrowser,
             Row::InstallExtension => Key::SettingHintInstallExtension,
@@ -418,6 +423,7 @@ impl SettingsState {
                 d.api_session_ttl = cycle_enum(&ApiSessionTtl::ALL, d.api_session_ttl, delta)
             }
             Row::ApiToken => {}
+            Row::ApiTokenFile => d.api_token_file = !d.api_token_file,
             Row::LoginAssist => d.login_assist = !d.login_assist,
             Row::BrowserDetected => {}
             Row::LoginToken => return Some(Effect::CopyLoginToken),

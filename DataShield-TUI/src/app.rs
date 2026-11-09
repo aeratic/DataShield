@@ -4322,6 +4322,43 @@ impl App {
             // switch, so turning login assist off retires it at once
             server.set_login_token(self.settings.login_token());
         }
+        self.sync_agent_file();
+    }
+
+    /// Keeps `agent.json` in step with the server: written (owner-only, port +
+    /// admin token) while the server is up and `api_token_file` is on, removed
+    /// in every other state. The MCP bridge (`datashield-tui mcp`) reads it
+    /// on every call, so a lock here is "vault locked" there at once.
+    fn sync_agent_file(&self) {
+        let path = &self.paths.agent_file;
+        let Some(server) = self.api.as_ref().filter(|_| self.settings.api_token_file) else {
+            let _ = std::fs::remove_file(path);
+            return;
+        };
+        let token = server.token();
+        let body = serde_json::json!({ "port": server.port(), "token": token.as_str() });
+        let mut text = zeroize::Zeroizing::new(body.to_string());
+        text.push('\n');
+        // written owner-only from the first byte: a `write` then `chmod` would
+        // leave a world-readable window. The temp-and-rename keeps a reader
+        // from ever seeing a half-written file.
+        let tmp = path.with_extension("json.tmp");
+        let _ = std::fs::remove_file(&tmp);
+        let mut opts = std::fs::OpenOptions::new();
+        opts.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            opts.mode(0o600);
+        }
+        let written = opts.open(&tmp).and_then(|mut f| {
+            use std::io::Write;
+            f.write_all(text.as_bytes())
+        });
+        if written.is_ok() && std::fs::rename(&tmp, path).is_ok() {
+            return;
+        }
+        let _ = std::fs::remove_file(&tmp);
     }
 
     fn start_api_server(&mut self) {
@@ -4363,6 +4400,8 @@ impl App {
         if let Some(server) = self.api.take() {
             server.stop();
         }
+        // the token that file held is dead with the server
+        let _ = std::fs::remove_file(&self.paths.agent_file);
     }
 
     /// Hands the server a freshly built snapshot. Cheap and a no-op when the

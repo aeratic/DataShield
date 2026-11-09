@@ -272,6 +272,13 @@ pub struct Settings {
     /// Idle expiry stamped on an API session (read through
     /// [`Settings::api_session_secs`], never off this field).
     pub api_session_ttl: ApiSessionTtl,
+    /// Write the admin token (and the port) to `agent.json` in the data
+    /// directory, owner-only, for as long as the server is up — so a local
+    /// agent (`datashield-tui mcp`, see `docs/MCP.md`) finds it without the
+    /// user pasting a token every session. Off out of the box: with it on,
+    /// any process running as this user can read the token off the disk, and
+    /// the row says so. The file is removed the moment the server stops.
+    pub api_token_file: bool,
     // ---- the browser extension (see `docs/LOGIN-ASSIST.md`) ---------------
     /// Let the DataShield browser extension ask the API for the username and
     /// password of an item, to fill them into a login form. Off out of the
@@ -324,6 +331,7 @@ impl Default for Settings {
             api_vault_unlock: false,
             api_reveal: false,
             api_session_ttl: ApiSessionTtl::default(),
+            api_token_file: false,
             login_assist: false,
             login_token: String::new(),
             shortcut_overrides: BTreeMap::new(),

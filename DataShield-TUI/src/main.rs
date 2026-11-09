@@ -24,6 +24,9 @@ mod image_field;
 // keymap drives the single-key verbs + the keybar/cheatsheet legend (one source).
 mod keymap;
 mod logo;
+// the MCP bridge for local agents (`datashield-tui mcp`): stdio in, the
+// localhost API out. See `docs/MCP.md`.
+mod mcp;
 // the Memorandum: a chat with yourself, stored inside the vault under `x_memo`.
 mod memo;
 mod palette;
@@ -69,6 +72,12 @@ use std::time::{Duration, Instant};
 static KEYBOARD_ENHANCED: AtomicBool = AtomicBool::new(false);
 
 fn main() -> Result<()> {
+    // `datashield-tui mcp` is not the TUI: it speaks MCP on stdin/stdout for a
+    // local agent and never touches the terminal, so it leaves before any of
+    // the setup below.
+    if std::env::args().nth(1).as_deref() == Some("mcp") {
+        return mcp::run();
+    }
     let paths = paths::resolve()?;
     let mut app = App::new(paths);
     // With `api_vault_unlock` saved on, the agent API must be listening BEFORE

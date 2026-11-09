@@ -24,6 +24,9 @@ pub struct AppPaths {
     /// [`resolve`]: a user who never turns semantic search on should not get an
     /// empty directory for it — [`crate::rag`] makes it when it downloads.
     pub models_dir: PathBuf,
+    /// `agent.json`: port + admin token for a local MCP agent, present only
+    /// while the API server is up AND `api_token_file` is on (see `app.rs`).
+    pub agent_file: PathBuf,
 }
 
 pub fn resolve() -> Result<AppPaths> {
@@ -47,6 +50,7 @@ pub fn resolve() -> Result<AppPaths> {
         ui_config: base.join("ui.toml"),
         logo_config: base.join("logo.txt"),
         models_dir: base.join("models"),
+        agent_file: base.join("agent.json"),
     })
 }
 
