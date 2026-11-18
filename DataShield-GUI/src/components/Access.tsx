@@ -1,3 +1,4 @@
+import { Wave } from "./Wave";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { animate, useReducedMotion, type Transition } from "motion/react";
 import * as m from "motion/react-m";
@@ -151,7 +152,7 @@ export function Access({ onUnlocked }: { onUnlocked: (name: string) => void }) {
   return (
     <div className={`access${focus ? " focus" : ""}${leaving ? " leaving" : ""}`}>
       <div className="drag" data-tauri-drag-region />
-      <div className="wave" />
+      <Wave className="wave" />
       <div className="vignette" />
       <div className="brand">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">

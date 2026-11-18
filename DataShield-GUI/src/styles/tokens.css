@@ -42,7 +42,7 @@
   --mono-ring: none;
   --shadow-tile: 0 1px 0 rgba(255, 255, 255, .7) inset, 0 2px 4px rgba(22, 32, 43, .05), 0 22px 48px -18px rgba(22, 32, 43, .28);
   --shadow-tile-hi: 0 1px 0 rgba(255, 255, 255, .7) inset, 0 4px 8px rgba(22, 32, 43, .06), 0 40px 70px -24px rgba(22, 32, 43, .38);
-  --wave-opacity: .7; --wave-filter: none;
+  --wave-opacity: 1; --wave-filter: none;
   color-scheme: light;
 }
 
@@ -68,7 +68,7 @@
   --shadow-accent: none;
   --shadow-tile: 0 1px 0 rgba(255, 255, 255, .06) inset, 0 22px 48px -18px rgba(0, 0, 0, .6);
   --shadow-tile-hi: 0 1px 0 rgba(255, 255, 255, .08) inset, 0 40px 70px -24px rgba(0, 0, 0, .75);
-  --wave-opacity: .16; --wave-filter: invert(1) hue-rotate(180deg);
+  --wave-opacity: 1; --wave-filter: none;
   color-scheme: dark;
   }
 }
@@ -91,6 +91,6 @@
   --shadow-accent: none;
   --shadow-tile: 0 1px 0 rgba(255, 255, 255, .06) inset, 0 22px 48px -18px rgba(0, 0, 0, .6);
   --shadow-tile-hi: 0 1px 0 rgba(255, 255, 255, .08) inset, 0 40px 70px -24px rgba(0, 0, 0, .75);
-  --wave-opacity: .16; --wave-filter: invert(1) hue-rotate(180deg);
+  --wave-opacity: 1; --wave-filter: none;
   color-scheme: dark;
 }
