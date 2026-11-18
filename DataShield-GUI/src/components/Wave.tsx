@@ -9,7 +9,7 @@ const VS = `attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }`;
 const FS = `
   precision highp float;
   uniform vec2 u_res; uniform float u_time; uniform float u_speed; uniform float u_grain;
-  uniform float u_warm; uniform float u_pixel; uniform vec3 u_base; uniform vec2 u_mouse; uniform float u_mstr; uniform vec2 u_flash; uniform float u_fstr;
+  uniform float u_warm; uniform float u_pixel; uniform vec3 u_base; uniform vec3 u_tint; uniform float u_tintMix; uniform vec2 u_mouse; uniform float u_mstr; uniform vec2 u_flash; uniform float u_fstr;
   float hash(vec2 q){ return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453123); }
   float noise(vec2 q){
     vec2 i = floor(q); vec2 f = fract(q); vec2 u = f * f * (3.0 - 2.0 * f);
@@ -37,7 +37,8 @@ const FS = `
     vec3 warm = clamp(abs(mod(hue * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
     warm = mix(vec3(0.16, 0.04, 0.10), warm * 0.62, 0.7);
     vec3 base = mix(u_base, u_base * 1.08 + 0.03, uv.y * 0.6);
-    vec3 col = mix(base, warm, wave * u_warm);
+    vec3 accent = mix(warm, u_tint, u_tintMix);
+    vec3 col = mix(base, accent, wave * u_warm);
     col += smoothstep(0.55, 0.9, w) * 0.18 * u_warm;
     // an occasional flash: a soft burst that lights the wave crests around a point
     vec2 fl = vec2(u_flash.x * asp.x, u_flash.y);
@@ -54,7 +55,8 @@ const FS = `
 
 const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 const SAND = hex("#efe9df");
-const NIGHT = hex("#0f141b");
+const WINE = hex("#670626");
+const GREEN = hex("#BAD797");
 const lerp = (a: number, b: number, f: number) => a + (b - a) * f;
 
 export function Wave({ className }: { className?: string }) {
@@ -84,7 +86,7 @@ export function Wave({ className }: { className?: string }) {
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     const U = (n: string) => gl.getUniformLocation(prog, n);
-    const u = { res: U("u_res"), time: U("u_time"), speed: U("u_speed"), grain: U("u_grain"), warm: U("u_warm"), pixel: U("u_pixel"), base: U("u_base"), mouse: U("u_mouse"), mstr: U("u_mstr"), flash: U("u_flash"), fstr: U("u_fstr") };
+    const u = { res: U("u_res"), time: U("u_time"), speed: U("u_speed"), grain: U("u_grain"), warm: U("u_warm"), pixel: U("u_pixel"), base: U("u_base"), tint: U("u_tint"), tintMix: U("u_tintMix"), mouse: U("u_mouse"), mstr: U("u_mstr"), flash: U("u_flash"), fstr: U("u_fstr") };
 
     const dark = window.matchMedia("(prefers-color-scheme: dark)");
     const stillMq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -135,7 +137,7 @@ export function Wave({ className }: { className?: string }) {
     const draw = () => {
       const t = (performance.now() - start) / 1000;
       const night = isNight();
-      const base = night ? NIGHT : SAND;
+      const base = night ? WINE : SAND;
       mouse[0] = lerp(mouse[0], target[0], 0.08);
       mouse[1] = lerp(mouse[1], target[1], 0.08);
       mstrTarget *= 0.985;
@@ -144,9 +146,11 @@ export function Wave({ className }: { className?: string }) {
       gl.uniform1f(u.time, t);
       gl.uniform1f(u.speed, 0.7);
       gl.uniform1f(u.grain, 0.05);
-      gl.uniform1f(u.warm, night ? 0.5 : 0.32);
+      gl.uniform1f(u.warm, night ? 0.42 : 0.32);
       gl.uniform1f(u.pixel, night ? 44 : 56);
       gl.uniform3f(u.base, base[0], base[1], base[2]);
+      gl.uniform3f(u.tint, GREEN[0], GREEN[1], GREEN[2]);
+      gl.uniform1f(u.tintMix, night ? 1.0 : 0.0);
       gl.uniform2f(u.mouse, mouse[0], mouse[1]);
       gl.uniform1f(u.mstr, still.matches ? 0 : mstr);
       gl.uniform2f(u.flash, flash.x, flash.y);

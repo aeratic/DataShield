@@ -134,7 +134,7 @@ export function Lightning({ className }: { className?: string }) {
       const night = dark.matches || document.documentElement.dataset.theme === "dark";
       const theme = document.documentElement.dataset.theme;
       const isNight = theme === "dark" || (theme !== "light" && night);
-      const halo = isNight ? "217, 168, 40" : "138, 75, 94"; // gold on night, plum on sand
+      const halo = isNight ? "186, 215, 151" : "138, 75, 94"; // DataShield green on wine, plum on sand
       const core = isNight ? "245, 240, 226" : "22, 32, 43";
       ctx.lineCap = "square";
       ctx.lineJoin = "miter";

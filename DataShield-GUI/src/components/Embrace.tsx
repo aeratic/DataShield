@@ -105,7 +105,7 @@ export function Embrace({ target, on, className }: { target: HTMLElement | null;
       // slow breath, 5.5 s period
       const breath = still ? 1 : 0.86 + 0.14 * Math.sin(t * 1.14);
       const reach = c * (0.8 + 4.6 * g) * breath;
-      const [outer, inner] = night ? ["217, 168, 40", "245, 240, 226"] : ["138, 75, 94", "154, 116, 20"];
+      const [outer, inner] = night ? ["186, 215, 151", "245, 240, 226"] : ["138, 75, 94", "154, 116, 20"];
       const amax = night ? 0.12 : 0.17;
       const i0 = Math.max(0, Math.floor((rect.left - reach - c) / c));
       const i1 = Math.min(cols, Math.ceil((rect.right + reach + c) / c));
@@ -186,8 +186,8 @@ export function PixelWipe({ run, onCovered, onDone }: { run: WipeRun | null; onC
 
     const { w, h } = fit(canvas);
     const night = isNight();
-    const ground = night ? "15, 20, 27" : "239, 233, 223";
-    const edge = night ? "217, 168, 40" : "138, 75, 94";
+    const ground = night ? "103, 6, 38" : "239, 233, 223";
+    const edge = night ? "186, 215, 151" : "138, 75, 94";
     const { c, cols, rows, oy } = grid(w, h);
     // per-cell order key in [0, 1]: when this cell switches
     const from = run.from ?? new DOMRect(w / 2 - 1, h / 2 - 1, 2, 2);
