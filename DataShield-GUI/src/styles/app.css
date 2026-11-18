@@ -614,7 +614,8 @@ body { font: var(--t-body); }
 /* ---------- access v3: quiet brand, glass cards, superellipse corners ---------- */
 .vbody, .vmono, .afield, .tile, .card, .vcard .btn, .seg, .toast, .lightbox img, .pic, .ed-gen, .menu, .btn, .row, .chip, input, select, textarea, button { corner-shape: squircle; }
 .brand { top: 30px; left: 30px; gap: 12px; align-items: center; }
-.brand .mark { width: 30px; height: 30px; }
+.brand .mark { width: 32px; height: 32px; }
+.brand .markgold { filter: drop-shadow(0 1px 2px rgba(22,32,43,.18)); }
 .brand .byline { display: block; margin: 0; font: 600 11px/1 var(--sans); letter-spacing: .22em; text-transform: uppercase; color: var(--fg-2); }
 @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
 .anote { position: absolute; left: 0; right: 0; top: 40%; text-align: center; font: var(--t-body); color: var(--fg-2); }

@@ -10,7 +10,7 @@ import { bytes, errorText, openedText, shortWhen, stamp, t } from "../strings";
 import { usePrefs } from "../prefs";
 import { ModeToggle, TechPanel } from "./ModeToggle";
 import { initial, vaultColor } from "./Tile";
-import { AeraticLockup, Mark } from "./Mark";
+import { AeraticLockup, MarkGold } from "./Mark";
 import { WhereIcon } from "./Icons";
 import { ImportSheet, NewVaultSheet } from "./VaultForms";
 
@@ -181,7 +181,7 @@ export function Access({ onUnlocked }: { onUnlocked: (name: string, from: DOMRec
       <div className="vignette" />
       <Embrace className="embrace" target={sel !== null ? bodies.current[sel] ?? null : null} on={sel !== null && !sheet} />
       <div className="brand" aria-label={t.appName}>
-        <Mark size={30} />
+        <MarkGold size={32} />
       </div>
       <AeraticLockup className="asig" />
       <ModeToggle className="amode" />
