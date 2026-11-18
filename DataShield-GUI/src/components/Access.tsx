@@ -8,6 +8,7 @@ import { bytes, errorText, openedText, stamp, t } from "../strings";
 import { usePrefs } from "../prefs";
 import { ModeToggle, TechPanel } from "./ModeToggle";
 import { initial, vaultColor } from "./Tile";
+import { Mark } from "./Mark";
 
 // The access screen: vaults float as cards; the chosen one glides to the
 // centre and asks for its password (design/round4/access.html).
@@ -158,12 +159,11 @@ export function Access({ onUnlocked }: { onUnlocked: (name: string) => void }) {
       <Wave className="wave" />
       <div className="vignette" />
       <div className="brand">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
-          <path d="M12 2.8 4.5 5.8v6c0 4.6 3.1 8.3 7.5 9.4 4.4-1.1 7.5-4.8 7.5-9.4v-6z" />
-          <path d="m8.8 12 2.3 2.3 4.3-4.6" strokeLinecap="round" />
-        </svg>
-        {t.appName}
-        <small>by Aeratic</small>
+        <Mark size={24} />
+        <div>
+          <b>{t.appName}</b>
+          <small>by Aeratic</small>
+        </div>
       </div>
       <ModeToggle className="amode" />
 

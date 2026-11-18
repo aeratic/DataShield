@@ -7,6 +7,7 @@ import { categoryChip, categoryName, errorText, t } from "../strings";
 import { Detail } from "./Detail";
 import { CategoryIcon, IconGear, IconGrid, IconLock, IconMemo, IconPlus, IconSearch, IconStar } from "./Icons";
 import { Tile, initial, vaultColor } from "./Tile";
+import { Mark } from "./Mark";
 
 type View = { kind: "all" } | { kind: "fav" } | { kind: "memo" } | { kind: "cat"; id: string };
 
@@ -91,7 +92,8 @@ export function VaultScreen({ onLock, notify }: { onLock: () => void; notify: (m
         <b>{i.label}</b>
         {i.subtitle && <span className="sub">{i.subtitle}</span>}
       </div>
-      <span className="chip">{categoryChip(i.category, data.categories.find((c) => c.id === i.category)?.name)}</span>
+      {dev ? <span className="rmeta">{i.category} · {i.id.slice(0, 4)}…{i.id.slice(-2)}</span>
+        : <span className="chip">{categoryChip(i.category, data.categories.find((c) => c.id === i.category)?.name)}</span>}
     </button>
     );
   };
@@ -194,7 +196,7 @@ export function VaultScreen({ onLock, notify }: { onLock: () => void; notify: (m
             </>
           ) : (
             <div className="placeholder">
-              <img src="/aeratic-mark.svg" alt="" />
+              <Mark size={48} />
               {t.detail.pick}
             </div>
           )}

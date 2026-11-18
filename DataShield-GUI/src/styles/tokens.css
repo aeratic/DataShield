@@ -1,13 +1,20 @@
-/* DataShield GUI tokens (round 2, values from the Aeratic site).
-   Components use ONLY the semantic names below; a dark theme is a swap of
-   this block under prefers-color-scheme / [data-theme="dark"]. */
+/* DataShield GUI tokens, v2.
+   Drop-in replacement for src/styles/tokens.css: every variable used by
+   app.css is kept; new ones are grouped at the end of each block.
+   Layers: primitives (Aeratic palette) -> semantic -> component.
+   Components read only semantic and component names. */
 :root {
-  /* primitives */
-  --ink: #16202b; --ink-2: #42505f; --ink-3: #7a7f86;
-  --sand: #efe9df; --sand-deep: #e6dfd2; --paper: #f7f4ee; --paper-2: #f2f0ea;
-  --plum: #8a4b5e; --plum-soft: rgba(138, 75, 94, .09); --gold: #d9a828; --wine: #670626;
+  /* ---------- primitives (Aeratic site) ---------- */
+  --ink: #16202b; --ink-2: #42505f; --ink-3: #6e747b;
+  --night: #0f141b; --night-2: #16202b; --night-3: #1b2734;
+  --sand: #efe9df; --sand-deep: #e6dfd2; --paper: #f7f4ee; --paper-2: #f2f0ea; --cream: #eeebe4;
+  --plum: #8a4b5e; --plum-soft: rgba(138, 75, 94, .09);
+  --gold: #d9a828; --gold-deep: #9a7414;
+  --wine: #670626; --rose: #e08a9e;
+  --sea: #3b6b8f; --celeste: #8ec5e6;
+  --moss: #5d7a5a; --green: #6fbf88; --ds-green: #bad797; --ds-green-deep: #4f6b2e;
 
-  /* semantic */
+  /* ---------- semantic ---------- */
   --bg-backdrop: #ddd6cc;
   --bg-window: var(--sand);
   --bg-side: var(--sand-deep);
@@ -18,24 +25,47 @@
   --fg-on-accent: var(--paper);
   --accent: var(--plum); --accent-soft: var(--plum-soft);
   --star: var(--gold); --danger: var(--wine);
+  --ok: #3f7a4f; --warn: var(--gold-deep);
   --solid-bg: var(--ink); --solid-fg: var(--paper-2);
   --line: rgba(22, 32, 43, .08); --line-2: rgba(22, 32, 43, .13);
   --hover: rgba(22, 32, 43, .035); --active: rgba(22, 32, 43, .075);
+  --focus: var(--ink);
   --shadow-card: 0 1px 2px rgba(40, 24, 16, .05), 0 8px 24px rgba(40, 24, 16, .06);
   --shadow-row: 0 1px 2px rgba(40, 24, 16, .06), 0 4px 12px rgba(40, 24, 16, .05);
   --shadow-window: 0 30px 80px rgba(40, 24, 16, .18), 0 2px 6px rgba(40, 24, 16, .08);
   --shadow-accent: 0 4px 12px rgba(138, 75, 94, .22);
+  --shadow-float: 0 12px 32px -8px rgba(40, 24, 16, .22), 0 2px 6px rgba(40, 24, 16, .08);
 
-  --r-row: 10px; --r-card: 14px; --r-panel: 18px; --r-window: 16px;
+  /* ---------- radii: 8 control, 10 row/input, 14 tile/card, 18 pane, 22 window/unlock card ---------- */
+  --r-ctl: 8px; --r-row: 10px; --r-card: 14px; --r-panel: 18px; --r-xl: 22px; --r-window: 16px; --r-pill: 999px;
+
+  /* ---------- type ---------- */
   --sans: "Archivo", "Helvetica Neue", Arial, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
-  --ease: cubic-bezier(.2, .8, .2, 1);
+  --t-display: 900 30px/1.1 var(--sans);   /* -0.03em */
+  --t-title: 800 22px/1.2 var(--sans);     /* -0.02em */
+  --t-heading: 700 17px/1.3 var(--sans);   /* -0.01em */
+  --t-body: 400 14px/1.5 var(--sans);
+  --t-body-strong: 600 14px/1.5 var(--sans);
+  --t-small: 400 13px/1.45 var(--sans);
+  --t-label: 600 11px/1.3 var(--sans);     /* uppercase, 0.16em */
+  --t-mono: 400 13px/1.5 var(--mono);
+  --t-mono-sm: 400 12px/1.45 var(--mono);
+  --t-mono-xs: 500 11px/1.4 var(--mono);
+  --t-mono-lg: 500 22px/1.2 var(--mono);   /* TOTP, 0.08em */
+  --mono-xs: 11px; --mono-sm: 12px; --mono-md: 13px; --mono-lg: 22px;
 
-  /* motion (MARKET.md round 4); springs live in src/motion.ts */
+  /* ---------- spacing (4 base) ---------- */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px; --s-8: 32px; --s-10: 40px; --s-12: 48px;
+
+  /* ---------- motion (round 4 MARKET.md); springs live in src/motion.ts ---------- */
+  --ease: cubic-bezier(.2, .8, .2, 1);
   --dur-tap: 120ms; --dur-ease: 220ms; --dur-reduced: 160ms;
   --ease-shake: cubic-bezier(.36, .07, .19, .97);
+  --ease-glide: cubic-bezier(.22, 1, .36, 1); /* CSS stand-in for glide (170/26) */
+  --dur-glide: 480ms;
 
-  /* access screen and the one raised pane */
+  /* ---------- access screen and the one raised pane ---------- */
   --row-hover: rgba(22, 32, 43, .06); --row-sel: rgba(138, 75, 94, .10);
   --field-bg: var(--sand);
   --vault-ink: var(--ink);
@@ -43,22 +73,50 @@
   --shadow-tile: 0 1px 0 rgba(255, 255, 255, .7) inset, 0 2px 4px rgba(22, 32, 43, .05), 0 22px 48px -18px rgba(22, 32, 43, .28);
   --shadow-tile-hi: 0 1px 0 rgba(255, 255, 255, .7) inset, 0 4px 8px rgba(22, 32, 43, .06), 0 40px 70px -24px rgba(22, 32, 43, .38);
   --wave-opacity: 1; --wave-filter: none;
+
+  /* ---------- vault accents (monogram fills, paper letter) ---------- */
+  --vault-plum: var(--plum); --vault-ink-fill: var(--ink); --vault-gold: #b8862a; --vault-sea: var(--sea); --vault-moss: var(--moss);
+
+  /* ---------- brand mark ---------- */
+  --mark-gold: var(--gold); --mark-ground: var(--night);
+
+  /* ---------- developer mode ---------- */
+  --dev-accent: var(--ds-green-deep);    /* text/icons on light */
+  --dev-accent-bg: var(--ds-green);      /* fills */
+  --dev-accent-fg: var(--ink);           /* text on --dev-accent-bg */
+  --dev-accent-soft: rgba(186, 215, 151, .28);
+
+  /* ---------- segmented toggle ---------- */
+  --seg-h: 32px; --seg-pad: 3px; --seg-seg-w: 40px;
+  --seg-bg: rgba(22, 32, 43, .06); --seg-border: var(--line);
+  --seg-thumb: var(--paper); --seg-thumb-shadow: 0 1px 2px rgba(22, 32, 43, .12), 0 2px 6px rgba(22, 32, 43, .06);
+  --seg-fg: var(--fg-3); --seg-fg-on: var(--fg);
+  --seg-thumb-dev: var(--ink); --seg-fg-dev: var(--ds-green);
+
+  /* ---------- tech panel ---------- */
+  --tech-bg: rgba(22, 32, 43, .04); --tech-rule: var(--dev-accent-bg);
+  --tech-key: var(--fg-3); --tech-val: var(--fg); --tech-line: var(--line);
+  --tech-pad: 12px 14px; --tech-gap: 6px 16px;
+
+  /* ---------- switch ---------- */
+  --switch-w: 36px; --switch-h: 20px; --switch-on: var(--ink); --switch-off: rgba(22, 32, 43, .18); --switch-knob: var(--paper);
+
   color-scheme: light;
 }
 
-/* Dark theme: the night palette from DESIGN-SYSTEM.md "Theme / Dark". It
-   follows the OS; there is no switch in the app. */
+/* Dark: the night palette. Follows the OS; data-theme forces either. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
   --bg-backdrop: #0f141b; --bg-window: #0f141b; --bg-side: #0f141b;
   --bg-surface: #16202b; --bg-surface-2: #1b2734; --bg-veil: rgba(22, 32, 43, .6);
-  --fg: #f2f0ea; --fg-2: rgba(242, 240, 234, .82); --fg-3: rgba(242, 240, 234, .55);
+  --fg: #f2f0ea; --fg-2: rgba(242, 240, 234, .82); --fg-3: rgba(242, 240, 234, .58);
   --fg-on-accent: #16202b;
   --accent: #bad797; --accent-soft: rgba(186, 215, 151, .12);
-  --danger: #e08a9e;
+  --danger: #e08a9e; --ok: #9fd3a8; --warn: #e6c25c;
   --solid-bg: #f2f0ea; --solid-fg: #16202b;
   --line: rgba(242, 240, 234, .10); --line-2: rgba(242, 240, 234, .2);
   --hover: rgba(242, 240, 234, .05); --active: rgba(242, 240, 234, .09);
+  --focus: #f2f0ea;
   --row-hover: rgba(242, 240, 234, .06); --row-sel: rgba(186, 215, 151, .10);
   --field-bg: #0f141b;
   --vault-ink: #34465a; --mono-ring: inset 0 0 0 1px rgba(242, 240, 234, .18);
@@ -66,22 +124,30 @@
   --shadow-row: 0 1px 2px rgba(0, 0, 0, .3);
   --shadow-window: 0 30px 80px rgba(0, 0, 0, .5);
   --shadow-accent: none;
+  --shadow-float: 0 1px 0 rgba(255, 255, 255, .06) inset, 0 16px 40px -10px rgba(0, 0, 0, .7);
   --shadow-tile: 0 1px 0 rgba(255, 255, 255, .06) inset, 0 22px 48px -18px rgba(0, 0, 0, .6);
   --shadow-tile-hi: 0 1px 0 rgba(255, 255, 255, .08) inset, 0 40px 70px -24px rgba(0, 0, 0, .75);
   --wave-opacity: 1; --wave-filter: none;
+  --vault-ink-fill: #34465a;
+  --dev-accent: #bad797; --dev-accent-bg: #bad797; --dev-accent-fg: #16202b; --dev-accent-soft: rgba(186, 215, 151, .14);
+  --seg-bg: rgba(242, 240, 234, .07); --seg-thumb: #2a3846; --seg-thumb-shadow: 0 1px 0 rgba(255, 255, 255, .06) inset, 0 2px 6px rgba(0, 0, 0, .4);
+  --seg-thumb-dev: #0b0f14;
+  --tech-bg: rgba(186, 215, 151, .05);
+  --switch-on: #bad797; --switch-off: rgba(242, 240, 234, .2); --switch-knob: #f2f0ea;
   color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg-backdrop: #0f141b; --bg-window: #0f141b; --bg-side: #0f141b;
   --bg-surface: #16202b; --bg-surface-2: #1b2734; --bg-veil: rgba(22, 32, 43, .6);
-  --fg: #f2f0ea; --fg-2: rgba(242, 240, 234, .82); --fg-3: rgba(242, 240, 234, .55);
+  --fg: #f2f0ea; --fg-2: rgba(242, 240, 234, .82); --fg-3: rgba(242, 240, 234, .58);
   --fg-on-accent: #16202b;
   --accent: #bad797; --accent-soft: rgba(186, 215, 151, .12);
-  --danger: #e08a9e;
+  --danger: #e08a9e; --ok: #9fd3a8; --warn: #e6c25c;
   --solid-bg: #f2f0ea; --solid-fg: #16202b;
   --line: rgba(242, 240, 234, .10); --line-2: rgba(242, 240, 234, .2);
   --hover: rgba(242, 240, 234, .05); --active: rgba(242, 240, 234, .09);
+  --focus: #f2f0ea;
   --row-hover: rgba(242, 240, 234, .06); --row-sel: rgba(186, 215, 151, .10);
   --field-bg: #0f141b;
   --vault-ink: #34465a; --mono-ring: inset 0 0 0 1px rgba(242, 240, 234, .18);
@@ -89,8 +155,15 @@
   --shadow-row: 0 1px 2px rgba(0, 0, 0, .3);
   --shadow-window: 0 30px 80px rgba(0, 0, 0, .5);
   --shadow-accent: none;
+  --shadow-float: 0 1px 0 rgba(255, 255, 255, .06) inset, 0 16px 40px -10px rgba(0, 0, 0, .7);
   --shadow-tile: 0 1px 0 rgba(255, 255, 255, .06) inset, 0 22px 48px -18px rgba(0, 0, 0, .6);
   --shadow-tile-hi: 0 1px 0 rgba(255, 255, 255, .08) inset, 0 40px 70px -24px rgba(0, 0, 0, .75);
   --wave-opacity: 1; --wave-filter: none;
+  --vault-ink-fill: #34465a;
+  --dev-accent: #bad797; --dev-accent-bg: #bad797; --dev-accent-fg: #16202b; --dev-accent-soft: rgba(186, 215, 151, .14);
+  --seg-bg: rgba(242, 240, 234, .07); --seg-thumb: #2a3846; --seg-thumb-shadow: 0 1px 0 rgba(255, 255, 255, .06) inset, 0 2px 6px rgba(0, 0, 0, .4);
+  --seg-thumb-dev: #0b0f14;
+  --tech-bg: rgba(186, 215, 151, .05);
+  --switch-on: #bad797; --switch-off: rgba(242, 240, 234, .2); --switch-knob: #f2f0ea;
   color-scheme: dark;
 }

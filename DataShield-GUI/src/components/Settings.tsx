@@ -68,7 +68,7 @@ export function SettingsPage({ notify, onBack }: { notify: Notify; onBack: () =>
       </Group>
 
       <Group title={t.settings.browser}>
-        <Row label={t.settings.loginAssist} hint={t.settings.loginAssistHint}>
+        <Row label={t.settings.loginAssist} hint={t.settings.loginAssistHint} leaks>
           <Switch on={s.loginAssist} onChange={set("login_assist")} />
         </Row>
         {dev && (
@@ -98,10 +98,10 @@ export function SettingsPage({ notify, onBack }: { notify: Notify; onBack: () =>
           <Row label={t.settings.apiMemo} hint={s.ragMemo ? t.settings.apiMemoHint : t.settings.apiNeedsRag}>
             <Switch on={s.apiExposeMemo} disabled={!s.ragMemo} onChange={set("api_expose_memo")} />
           </Row>
-          <Row label={t.settings.apiReveal} hint={t.settings.apiRevealHint}>
+          <Row label={t.settings.apiReveal} hint={t.settings.apiRevealHint} leaks>
             <Switch on={s.apiReveal} onChange={set("api_reveal")} />
           </Row>
-          <Row label={t.settings.apiTotp} hint={t.settings.apiTotpHint}>
+          <Row label={t.settings.apiTotp} hint={t.settings.apiTotpHint} leaks>
             <Switch on={s.apiTotp} onChange={set("api_totp")} />
           </Row>
           <Row label={t.settings.apiPort} hint={t.settings.apiPortHint}>
@@ -160,11 +160,11 @@ function Group({ title, dev, children }: { title: string; dev?: boolean; childre
   );
 }
 
-function Row({ label, hint, dev, children }: { label: string; hint: string; dev?: boolean; children?: ReactNode }) {
+function Row({ label, hint, dev, leaks, children }: { label: string; hint: string; dev?: boolean; leaks?: boolean; children?: ReactNode }) {
   return (
-    <div className="st-row">
+    <div className={`st-row${leaks ? " leaks" : ""}`}>
       <div className="st-text">
-        <b>{label}{dev && <span className="st-tag">dev</span>}</b>
+        <b>{label}{dev && <span className="st-tag">dev</span>}{leaks && <span className="chip secret">SECRET LEAVES</span>}</b>
         <span>{hint}</span>
       </div>
       {children && <div className="st-ctl">{children}</div>}
