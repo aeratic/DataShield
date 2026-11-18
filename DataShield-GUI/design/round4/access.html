@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DataShield Access</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#16202b; --ink2:#22303f; --ink3:#42505f; --sand:#efe9df; --paper:#f2f0ea; --cream:#eeebe4;
+  --plum:#8a4b5e; --gold:#d9a828; --wine:#670626; --dsg:#BAD797; --night:#0f141b;
+  --bg:var(--sand); --surface:#f6f4ef; --text:var(--ink); --text3:var(--ink3); --text4:rgba(22,32,43,.55);
+  --line:rgba(22,32,43,.14); --line-strong:rgba(22,32,43,.25); --accent:var(--plum); --danger:var(--wine);
+  --primary-bg:var(--ink); --primary-fg:var(--cream);
+  --tile-shadow:0 1px 0 rgba(255,255,255,.7) inset, 0 2px 4px rgba(22,32,43,.05), 0 22px 48px -18px rgba(22,32,43,.28);
+  --tile-shadow-hi:0 1px 0 rgba(255,255,255,.7) inset, 0 4px 8px rgba(22,32,43,.06), 0 40px 70px -24px rgba(22,32,43,.38);
+  --wave-op:.7;
+  --ease:cubic-bezier(.2,.8,.2,1);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){
+  --bg:var(--night); --surface:#16202b; --text:var(--paper); --text3:rgba(242,240,234,.62); --text4:rgba(242,240,234,.45);
+  --line:rgba(242,240,234,.10); --line-strong:rgba(242,240,234,.2); --accent:var(--dsg); --danger:#e08a9e;
+  --primary-bg:var(--paper); --primary-fg:var(--ink);
+  --tile-shadow:0 1px 0 rgba(255,255,255,.06) inset, 0 22px 48px -18px rgba(0,0,0,.6);
+  --tile-shadow-hi:0 1px 0 rgba(255,255,255,.08) inset, 0 40px 70px -24px rgba(0,0,0,.75);
+  --wave-op:.16; color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:var(--night); --surface:#16202b; --text:var(--paper); --text3:rgba(242,240,234,.62); --text4:rgba(242,240,234,.45);
+  --line:rgba(242,240,234,.10); --line-strong:rgba(242,240,234,.2); --accent:var(--dsg); --danger:#e08a9e;
+  --primary-bg:var(--paper); --primary-fg:var(--ink);
+  --tile-shadow:0 1px 0 rgba(255,255,255,.06) inset, 0 22px 48px -18px rgba(0,0,0,.6);
+  --tile-shadow-hi:0 1px 0 rgba(255,255,255,.08) inset, 0 40px 70px -24px rgba(0,0,0,.75);
+  --wave-op:.16; color-scheme:dark;
+}
+*{box-sizing:border-box} html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font-family:Archivo,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+.stage{position:fixed;inset:0;overflow:hidden}
+.wave{position:absolute;inset:-4%;background:url(backdrop-wave.png) center/cover no-repeat;opacity:var(--wave-op);animation:wave 60s ease-in-out infinite alternate;transition:opacity .6s var(--ease),transform .9s var(--ease)}
+@media (prefers-color-scheme:dark){.wave{filter:invert(1) hue-rotate(180deg)}}
+@keyframes wave{to{transform:translate3d(-2.5%,1.5%,0) scale(1.03)}}
+.vignette{position:absolute;inset:0;background:radial-gradient(75% 70% at 50% 55%,transparent 55%,var(--bg) 100%);pointer-events:none}
+
+.top{position:absolute;top:28px;left:36px;right:36px;display:flex;align-items:center;justify-content:space-between;z-index:5}
+.brand{display:flex;align-items:center;gap:10px;font-weight:900;font-size:17px;letter-spacing:-.015em}
+.brand svg{width:22px;height:22px}
+.brand small{font-family:"IBM Plex Mono",monospace;font-weight:500;font-size:11px;color:var(--text4);letter-spacing:.06em;margin-left:4px}
+.ghost{appearance:none;border:1px solid var(--line-strong);background:none;color:var(--text);border-radius:999px;height:32px;padding:0 14px;font:600 13px Archivo,sans-serif;cursor:pointer;transition:border-color .15s,background .15s}
+.ghost:hover{border-color:var(--text)}
+
+.head{position:absolute;left:0;right:0;top:15%;text-align:center;z-index:4;transition:opacity .45s var(--ease),transform .6s var(--ease)}
+.key{font-size:11px;font-weight:600;letter-spacing:.28em;text-transform:uppercase;color:var(--accent)}
+h1{margin:12px 0 0;font-weight:900;font-size:40px;letter-spacing:-.03em;line-height:1.02}
+.head p{margin:10px 0 0;color:var(--text3);font-size:15px}
+body.focus .head{opacity:0;transform:translateY(-14px)}
+
+.tile{position:absolute;left:50%;top:56%;width:228px;margin-left:-114px;margin-top:-140px;border-radius:22px;background:var(--surface);
+  box-shadow:var(--tile-shadow);cursor:pointer;will-change:transform,opacity;transform-origin:50% 50%;
+  transition:box-shadow .3s var(--ease),width .55s var(--ease),margin .55s var(--ease)}
+.tile::before{content:"";position:absolute;inset:0;border-radius:inherit;border:1px solid var(--line);pointer-events:none}
+.tile:hover{box-shadow:var(--tile-shadow-hi)}
+.tile .in{padding:22px 22px 20px;position:relative}
+.mono{width:64px;height:64px;border-radius:18px;display:grid;place-items:center;color:#f2f0ea;font-weight:900;font-size:28px;letter-spacing:-.02em;position:relative;overflow:hidden;transition:width .55s var(--ease),height .55s var(--ease),font-size .55s var(--ease),border-radius .55s var(--ease)}
+.mono::after{content:"";position:absolute;inset:0;background:linear-gradient(160deg,rgba(255,255,255,.22),transparent 55%)}
+.tile .name{margin-top:52px;font-weight:900;font-size:24px;letter-spacing:-.02em;line-height:1.05;transition:margin .55s var(--ease)}
+.tile .meta{margin-top:8px;display:flex;justify-content:space-between;font-family:"IBM Plex Mono",monospace;font-size:11.5px;color:var(--text4)}
+.tile .pix{position:absolute;right:20px;top:24px;display:grid;grid-template-columns:repeat(4,5px);gap:3px;opacity:.55}
+.tile .pix i{width:5px;height:5px;border-radius:1px;background:currentColor}
+
+.unlock{display:grid;grid-template-rows:0fr;transition:grid-template-rows .45s var(--ease)}
+.unlock>div{overflow:hidden;min-height:0}
+.unlock .wrap{opacity:0;transform:translateY(8px);transition:opacity .25s var(--ease),transform .35s var(--ease);padding-top:18px}
+.tile.sel{width:380px;margin-left:-190px;cursor:default}
+.tile.sel .mono{width:48px;height:48px;font-size:21px;border-radius:14px}
+.tile.sel .name{margin-top:18px}
+.tile.sel.open .unlock{grid-template-rows:1fr}
+.tile.sel.open .unlock .wrap{opacity:1;transform:none;transition-delay:.08s}
+.field{display:flex;align-items:center;gap:10px;height:48px;padding:0 8px 0 16px;border-radius:14px;border:1px solid var(--line-strong);background:var(--bg);transition:border-color .15s}
+.field:focus-within{border-color:var(--text)}
+.field.err{border-color:var(--danger)}
+.field svg{width:16px;height:16px;stroke:var(--text4);fill:none;stroke-width:1.8;stroke-linecap:round;flex:none}
+.field input{flex:1;min-width:0;border:0;background:none;outline:none;font:500 15px Archivo,sans-serif;color:var(--text);letter-spacing:.02em}
+.field input::placeholder{color:var(--text4)}
+.go{appearance:none;border:0;height:36px;min-width:36px;padding:0 16px;border-radius:999px;background:var(--primary-bg);color:var(--primary-fg);font:700 14px Archivo,sans-serif;cursor:pointer;display:grid;place-items:center;transition:transform .12s var(--ease),opacity .2s}
+.go:active{transform:scale(.96)}
+.go .ring{display:none;width:16px;height:16px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:spin .7s linear infinite}
+.go.busy{padding:0;width:36px}.go.busy span{display:none}.go.busy .ring{display:block}
+@keyframes spin{to{transform:rotate(360deg)}}
+.msg{height:20px;margin-top:8px;font-size:12.5px;color:var(--danger);opacity:0;transition:opacity .2s}
+.msg.on{opacity:1}
+.row2{display:flex;justify-content:space-between;align-items:center;margin-top:4px}
+.back{appearance:none;border:0;background:none;padding:6px 0;color:var(--text3);font:600 13px Archivo,sans-serif;cursor:pointer;display:flex;align-items:center;gap:6px}
+.back:hover{color:var(--text)}
+.back svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
+.hint{font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--text4)}
+
+.addv{position:absolute;left:50%;bottom:7%;transform:translateX(-50%);z-index:4;transition:opacity .4s var(--ease)}
+body.focus .addv{opacity:0;pointer-events:none}
+
+/* stub vault screen */
+.vault{position:fixed;inset:0;background:var(--bg);opacity:0;pointer-events:none;display:grid;grid-template-columns:232px 1fr 1.15fr;transition:opacity .45s var(--ease) .15s}
+.vault.on{opacity:1;pointer-events:auto}
+.vault .sb{padding:28px 18px;display:flex;flex-direction:column;gap:6px}
+.vault .ph{margin:12px 0;height:12px;border-radius:6px;background:var(--line)}
+.vault .detail{margin:20px;border-radius:18px;background:var(--surface);box-shadow:var(--tile-shadow);padding:28px}
+.vault .col{padding:28px 18px}
+.vh{display:flex;align-items:center;gap:12px;font-weight:900;font-size:18px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .mono[data-c="Aeratic"]{background:#34465a!important;box-shadow:inset 0 0 0 1px rgba(242,240,234,.18)}}
+:root[data-theme="dark"] .mono[data-c="Aeratic"]{background:#34465a!important;box-shadow:inset 0 0 0 1px rgba(242,240,234,.18)}
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="wave" id="wave"></div>
+  <div class="vignette"></div>
+  <div class="top">
+    <div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 2.8 4.5 5.8v6c0 4.6 3.1 8.3 7.5 9.4 4.4-1.1 7.5-4.8 7.5-9.4v-6z"/><path d="m8.8 12 2.3 2.3 4.3-4.6" stroke-linecap="round"/></svg>DataShield<small>by Aeratic</small></div>
+    <button class="ghost" id="theme">Tema</button>
+  </div>
+  <div class="head">
+    <div class="key">I tuoi vault</div>
+    <h1>Quale apriamo?</h1>
+    <p>Scegli un vault. I dati restano cifrati su questo computer.</p>
+  </div>
+  <div id="tiles"></div>
+  <button class="ghost addv">Apri un altro file vault</button>
+</div>
+
+<div class="vault" id="vault">
+  <div class="sb"><div class="vh"><div class="mono" id="vmono" style="width:32px;height:32px;font-size:14px;border-radius:9px"></div><span id="vname"></span></div><div class="ph" style="width:70%"></div><div class="ph" style="width:55%"></div><div class="ph" style="width:62%"></div></div>
+  <div class="col"><div class="ph" style="height:36px;border-radius:12px"></div><div class="ph"></div><div class="ph" style="width:80%"></div><div class="ph" style="width:70%"></div></div>
+  <div class="detail"><div class="ph" style="width:40%;height:22px"></div><div class="ph"></div><div class="ph" style="width:85%"></div></div>
+</div>
+
+<script>
+const VAULTS=[
+  {name:"Personale",color:"#8a4b5e",count:"142 elementi",when:"aperto ieri",pw:"aeratic"},
+  {name:"Aeratic",color:"#16202b",count:"58 elementi",when:"aperto oggi",pw:"aeratic"},
+  {name:"Famiglia",color:"#b8891c",count:"23 elementi",when:"3 giorni fa",pw:"aeratic"},
+];
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const host=document.getElementById("tiles");
+const T=VAULTS.map((v,i)=>{
+  const el=document.createElement("div");el.className="tile";
+  el.innerHTML=`<div class="in">
+    <div class="pix" style="color:${v.color}">${Array.from({length:8},(_,k)=>`<i style="opacity:${[1,.3,.7,.15,.5,1,.2,.6][(k+i*3)%8]}"></i>`).join("")}</div>
+    <div class="mono" data-c="${v.name}" style="background:${v.color}">${v.name[0]}</div>
+    <div class="name">${v.name}</div>
+    <div class="meta"><span>${v.count}</span><span>${v.when}</span></div>
+    <div class="unlock"><div><div class="wrap">
+      <form class="field" autocomplete="off"><svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>
+        <input type="password" placeholder="Password principale"><button class="go" type="submit"><span>Sblocca</span><i class="ring"></i></button></form>
+      <div class="msg">Password errata. Riprova.</div>
+      <div class="row2"><button class="back" type="button"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>Altri vault</button><span class="hint">prova: aeratic</span></div>
+    </div></div></div></div>`;
+  host.appendChild(el);
+  // spring state per property
+  const s={x:0,y:0,s:1,o:1,vx:0,vy:0,vs:0,vo:0,tx:0,ty:0,ts:1,to:1,ph:Math.random()*6.28,ph2:Math.random()*6.28,px:7+i*1.7,py:9+i*1.3,amp:5+i};
+  el.addEventListener("click",e=>{ if(!sel) pick(i); });
+  el.querySelector(".back").addEventListener("click",e=>{e.stopPropagation();release();});
+  el.querySelector("form").addEventListener("submit",e=>{e.preventDefault();submit(i);});
+  return {el,s,v};
+});
+let sel=null, W=innerWidth, mx=0, my=0, pmx=0, pmy=0;
+function layout(){ W=innerWidth; const gap=Math.min(268,W*0.22);
+  T.forEach((t,i)=>{ if(sel===null){t.s.tx=(i-1)*gap;t.s.ty=(i===1?-14:10);t.s.ts=1;t.s.to=1;} }); }
+layout(); T.forEach(t=>{t.s.x=t.s.tx;t.s.y=t.s.ty+40;t.s.o=0;}); // entrance
+addEventListener("resize",layout);
+addEventListener("mousemove",e=>{mx=(e.clientX/innerWidth-.5);my=(e.clientY/innerHeight-.5);});
+
+function pick(i){
+  sel=i; document.body.classList.add("focus");
+  const gap=Math.min(268,W*0.22);
+  let side=-1;
+  T.forEach((t,k)=>{ if(k===i){t.s.tx=0;t.s.ty=-10;t.s.ts=1;t.s.to=1;t.el.classList.add("sel");t.el.style.zIndex=3;}
+    else{const d=side; side=1; t.s.tx=d*Math.min(400,W*.31); t.s.ty=34; t.s.ts=.82; t.s.to=0; t.el.style.pointerEvents="none";} });
+  setTimeout(()=>{T[i].el.classList.add("open");T[i].el.querySelector("input").focus();}, reduce?0:320);
+}
+function release(){
+  const t=T[sel]; t.el.classList.remove("open","sel"); t.el.querySelector(".msg").classList.remove("on");
+  t.el.querySelector(".field").classList.remove("err"); t.el.querySelector("input").value="";
+  document.body.classList.remove("focus"); sel=null;
+  T.forEach(x=>{x.el.style.pointerEvents="";x.el.style.zIndex="";}); layout();
+}
+function shake(el){ if(reduce) return;
+  el.animate([{transform:"translateX(0)"},{transform:"translateX(-10px)"},{transform:"translateX(9px)"},{transform:"translateX(-6px)"},{transform:"translateX(4px)"},{transform:"translateX(-2px)"},{transform:"translateX(0)"}],{duration:380,easing:"cubic-bezier(.36,.07,.19,.97)"}); }
+function submit(i){
+  const t=T[i], inp=t.el.querySelector("input"), f=t.el.querySelector(".field"), m=t.el.querySelector(".msg"), b=t.el.querySelector(".go");
+  b.classList.add("busy");
+  setTimeout(()=>{ b.classList.remove("busy");
+    if(inp.value!==t.v.pw){ f.classList.add("err"); m.classList.add("on"); shake(t.el.querySelector(".wrap")); inp.select(); return; }
+    unlock(i); }, 420);
+}
+function unlock(i){
+  const t=T[i]; t.s.ts=1.06; t.s.to=0;
+  document.getElementById("wave").style.opacity=0;
+  document.getElementById("vmono").style.background=t.v.color; document.getElementById("vmono").textContent=t.v.name[0];
+  document.getElementById("vname").textContent=t.v.name;
+  document.getElementById("vault").classList.add("on");
+}
+// spring integrator: glide = k170 c26
+function step(p,v,target,k,c,dt){ const a=-k*(p-target)-c*v; v+=a*dt; p+=v*dt; return [p,v]; }
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(.032,(now-last)/1000); last=now; const tt=now/1000;
+  pmx+=(mx-pmx)*Math.min(1,dt*4); pmy+=(my-pmy)*Math.min(1,dt*4);
+  T.forEach((t,i)=>{ const s=t.s; const K=170,C=26;
+    if(reduce){s.x=s.tx;s.y=s.ty;s.s=s.ts;s.o=s.to;}
+    else{[s.x,s.vx]=step(s.x,s.vx,s.tx,K,C,dt);[s.y,s.vy]=step(s.y,s.vy,s.ty,K,C,dt);
+      [s.s,s.vs]=step(s.s,s.vs,s.ts,K,C,dt);[s.o,s.vo]=step(s.o,s.vo,s.to,120,24,dt);}
+    const idle = (sel===null && !reduce) ? 1 : (sel===i && !reduce ? .35 : 0);
+    const dx=idle*(Math.sin(tt*6.28/s.px+s.ph)*s.amp - pmx*(8+i*3));
+    const dy=idle*(Math.cos(tt*6.28/s.py+s.ph2)*s.amp*.8 - pmy*(6+i*2));
+    const rot=idle*Math.sin(tt*6.28/(s.px+3)+s.ph)*.6;
+    t.el.style.transform=`translate3d(${s.x+dx}px,${s.y+dy}px,0) scale(${s.s}) rotate(${rot}deg)`;
+    t.el.style.opacity=Math.max(0,Math.min(1,s.o));
+  });
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+document.getElementById("theme").onclick=()=>{const r=document.documentElement;
+  const dark=r.dataset.theme? r.dataset.theme==="dark" : matchMedia("(prefers-color-scheme: dark)").matches; r.dataset.theme=dark?"light":"dark";};
+window.__ds={pick,submit,release};
+</script>
+</body>
+</html>

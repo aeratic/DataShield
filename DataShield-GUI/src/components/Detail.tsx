@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { api, type FieldView, type ItemDetail } from "../api";
 import { categoryChip, errorText, fieldLabel, longDate, t } from "../strings";
 import { IconEdit, IconStarFilled } from "./Icons";
@@ -51,7 +52,7 @@ export function Detail({ itemId, notify }: { itemId: string; notify: Notify }) {
   return (
     <div className="card">
       <div className="head">
-        <Tile label={item.label} />
+        <Tile label={item.label} itemId={item.id} hasSite={item.fields.some((f) => f.role === "website")} />
         <div style={{ minWidth: 0 }}>
           <h1>{item.label}</h1>
           <div className="meta">
@@ -155,7 +156,7 @@ function FieldRow({ itemId, field, revealed, onToggle, solidCopy, notify }: {
   const mono = ["password", "pin", "card_number"].includes(field.kind) || field.key.includes("key");
   const multiline = field.kind === "note";
   let body;
-  if (picture) body = <div className="val notes">{t.detail.picture}</div>;
+  if (picture) body = <Picture itemId={itemId} index={field.index} />;
   else if (!field.secret) body = <div className={`val${multiline ? " pre notes" : ""}`}>{field.value}</div>;
   else if (revealed !== undefined) body = <div className={`val${mono ? " mono" : ""}${multiline ? " pre" : ""}`}>{revealed}</div>;
   else body = <div className="dots" aria-label="hidden">••••••••••••</div>;
@@ -177,6 +178,34 @@ function FieldRow({ itemId, field, revealed, onToggle, solidCopy, notify }: {
         </div>
       )}
     </div>
+  );
+}
+
+// An image field: fetched on demand (never in the item payload), shown as a
+// thumbnail; a click opens it large, a click anywhere outside closes it.
+function Picture({ itemId, index }: { itemId: string; index: number }) {
+  const [src, setSrc] = useState<string | null | undefined>(undefined);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    let live = true;
+    api.imageField(itemId, index).then((s) => live && setSrc(s), () => live && setSrc(null));
+    return () => {
+      live = false;
+    };
+  }, [itemId, index]);
+  if (!src) return <div className="val notes">{t.detail.picture}</div>;
+  return (
+    <>
+      <button className="pic" title={t.detail.pictureOpen} onClick={() => setOpen(true)}>
+        <img src={src} alt={t.detail.picture} draggable={false} />
+      </button>
+      {open && createPortal(
+        <div className="lightbox" role="dialog" aria-label={t.detail.picture} title={t.detail.pictureClose} onClick={() => setOpen(false)}>
+          <img src={src} alt={t.detail.picture} draggable={false} onClick={(e) => e.stopPropagation()} />
+        </div>,
+        document.body,
+      )}
+    </>
   );
 }
 

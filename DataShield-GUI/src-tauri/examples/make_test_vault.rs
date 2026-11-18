@@ -31,6 +31,15 @@ fn item(category: &str, label: &str, favorite: bool, fields: Vec<ItemField>) -> 
     it
 }
 
+/// A small generated PNG (base64), standing in for a scanned document.
+fn demo_picture() -> String {
+    use base64::Engine;
+    let img = image::RgbImage::from_fn(320, 200, |x, y| image::Rgb([(x * 255 / 320) as u8, (y * 255 / 200) as u8, 160]));
+    let mut png = Vec::new();
+    image::DynamicImage::ImageRgb8(img).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
+    base64::engine::general_purpose::STANDARD.encode(png)
+}
+
 fn main() {
     let home = std::env::var_os("DATASHIELD_HOME").filter(|v| !v.is_empty()).expect("set DATASHIELD_HOME to a temp dir");
     let password = std::env::var("DS_DEMO_PASSWORD").expect("set DS_DEMO_PASSWORD");
@@ -87,6 +96,10 @@ fn main() {
             field("service", F::Text, "Orchard Market"),
             field("api_key", F::Password, "demo-key-0000"),
             field("environment", F::Text, "staging"),
+        ]),
+        item("identity", "ID card scan (demo)", false, vec![
+            field("name", F::Text, "Paolo Rossi"),
+            field("front", F::Image, &demo_picture()),
         ]),
     ];
     v.items_mut().extend(items);

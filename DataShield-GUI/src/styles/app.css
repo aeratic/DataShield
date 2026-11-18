@@ -164,3 +164,13 @@ svg { flex: none; }
   .head .tile { width: 48px; height: 48px; font-size: 20px; }
   .head h1 { font-size: 22px; }
 }
+
+/* favicon in place of the monogram */
+.tile.fav { background: var(--bg-surface); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.tile.fav img { width: 72%; height: 72%; object-fit: contain; border-radius: 4px; }
+
+/* image fields: thumbnail + lightbox */
+.pic { display: block; padding: 0; margin-top: 4px; border-radius: var(--r-row); overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); cursor: zoom-in; max-width: 100%; }
+.pic img { display: block; max-height: 240px; max-width: 100%; object-fit: contain; }
+.lightbox { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 32px; background: rgba(22, 32, 43, .72); backdrop-filter: blur(6px); cursor: zoom-out; animation: toast-in .15s var(--ease); }
+.lightbox img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: var(--r-card); box-shadow: var(--shadow-window); cursor: default; }

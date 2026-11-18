@@ -60,6 +60,8 @@ export const en = {
     otherFields: "Details",
     oneTimePassword: "One-time password",
     picture: "Picture stored in the vault",
+    pictureOpen: "Click to enlarge",
+    pictureClose: "Close",
     lastModified: (d: string) => `Last modified ${d}`,
     created: (d: string) => `Created ${d}`,
     pick: "Pick an item to see it here.",

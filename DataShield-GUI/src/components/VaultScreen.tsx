@@ -62,7 +62,7 @@ export function VaultScreen({ onLock, notify }: { onLock: () => void; notify: (m
 
   const rowEl = (i: ItemSummary) => (
     <button key={i.id} className={`r${i.id === selected ? " sel" : ""}`} onClick={() => setSelected(i.id)}>
-      <Tile label={i.label} />
+      <Tile label={i.label} itemId={i.id} hasSite={!!i.website} />
       <div className="t">
         <b>{i.label}</b>
         {i.subtitle && <span className="sub">{i.subtitle}</span>}

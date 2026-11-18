@@ -47,6 +47,8 @@ type Api = {
   copy(id: string, index: number): Promise<void>;
   totp(id: string, index: number): Promise<TotpNow>;
   openWebsite(id: string, index: number): Promise<void>;
+  favicon(id: string): Promise<string | null>;
+  imageField(id: string, index: number): Promise<string | null>;
   onLocked(cb: () => void): Promise<UnlistenFn>;
 };
 
@@ -61,6 +63,8 @@ const tauriApi: Api = {
   copy: (id, index) => invoke("copy_field", { id, index }),
   totp: (id, index) => invoke("totp_code", { id, index }),
   openWebsite: (id, index) => invoke("open_website", { id, index }),
+  favicon: (id) => invoke("favicon", { id }),
+  imageField: (id, index) => invoke("image_field", { itemId: id, fieldIndex: index }),
   onLocked: (cb) => listen("vault-locked", cb),
 };
 

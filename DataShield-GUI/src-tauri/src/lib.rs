@@ -11,7 +11,9 @@
 //!     holds our copy.
 
 mod clip;
+mod favicon;
 mod paths;
+mod picture;
 mod view;
 
 use datashield_core::model;
@@ -35,6 +37,7 @@ struct AppState {
     vault: Mutex<Option<Vault>>,
     clip: Arc<clip::ClipGuard>,
     last_activity: Mutex<Instant>,
+    favicons: Option<Arc<favicon::Favicons>>,
 }
 
 impl AppState {
@@ -193,6 +196,30 @@ fn open_website(app: AppHandle, state: State<'_, AppState>, id: String, index: u
     app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
 }
 
+/// The favicon of an item's website as a `data:image/png` URL, or `None`
+/// (setting off, no website, nothing found). The domain comes from the vault,
+/// not the webview; the disk/network work runs on a blocking worker.
+#[tauri::command]
+async fn favicon(state: State<'_, AppState>, id: String) -> Result<Option<String>, String> {
+    let domain = with_item(&state, &id, |item| {
+        Ok(model::item_website(item).and_then(|w| favicon::domain_of(&w)))
+    })?;
+    let (Some(domain), Some(cache)) = (domain, state.favicons.clone()) else { return Ok(None) };
+    tauri::async_runtime::spawn_blocking(move || cache.get(&domain))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// An image field's picture as a `data:` URL (PNG/JPEG, at most 1600 px on
+/// the long side). Never part of the detail payload.
+#[tauri::command]
+async fn image_field(state: State<'_, AppState>, item_id: String, field_index: usize) -> Result<Option<String>, String> {
+    with_item(&state, &item_id, |item| {
+        let f = item.fields.get(field_index).ok_or(err::NOT_FOUND)?;
+        Ok(picture::data_url(f))
+    })
+}
+
 fn unix_now() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -212,8 +239,11 @@ fn spawn_idle_watch(app: AppHandle) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let vaults_dir = paths::vaults_dir();
+    let favicons = vaults_dir.as_ref().ok().map(|d| Arc::new(favicon::Favicons::new(d)));
     let state = AppState {
-        vaults_dir: paths::vaults_dir(),
+        favicons,
+        vaults_dir,
         vault: Mutex::new(None),
         clip: Arc::new(clip::ClipGuard::default()),
         last_activity: Mutex::new(Instant::now()),
@@ -236,6 +266,8 @@ pub fn run() {
             copy_field,
             totp_code,
             open_website,
+            favicon,
+            image_field,
         ])
         .build(tauri::generate_context!())
         .expect("error while building DataShield")

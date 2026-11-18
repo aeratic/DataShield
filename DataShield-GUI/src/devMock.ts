@@ -53,5 +53,7 @@ export const devMock = {
   copy: async () => {},
   totp: async () => { const s = Math.floor(Date.now() / 1000); return { code: String(482913 + Math.floor(s / 30) % 7).padStart(6, "0"), remaining: 30 - (s % 30) }; },
   openWebsite: async () => {},
+  favicon: async () => null,
+  imageField: async () => null,
   onLocked: async (cb: () => void) => { lockedCbs.push(cb); return () => {}; },
 };
