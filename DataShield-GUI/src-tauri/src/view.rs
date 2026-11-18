@@ -64,6 +64,9 @@ pub struct ItemDetail {
     /// Local calendar date, `YYYY-MM-DD`.
     pub modified: Option<String>,
     pub created: Option<String>,
+    /// The raw RFC 3339 timestamps, for the developer panel.
+    pub created_at: Option<String>,
+    pub modified_at: Option<String>,
     pub fields: Vec<FieldView>,
 }
 
@@ -176,6 +179,8 @@ pub fn detail(item: &Item) -> ItemDetail {
         favorite: item.favorite,
         modified: local_date(&item.modified_at),
         created: local_date(&item.created_at),
+        created_at: item.created_at.clone(),
+        modified_at: item.modified_at.clone(),
         fields,
     }
 }

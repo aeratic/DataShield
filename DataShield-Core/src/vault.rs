@@ -673,6 +673,30 @@ pub fn header_info(dir: &Path, username: &str) -> Option<(String, String)> {
     Some((repr.algorithm, repr.kdf.algorithm))
 }
 
+/// The plaintext header of a vault file, read WITHOUT the password: format
+/// version, AEAD algorithm and the KDF with its stored work parameters. For a
+/// "technical details" panel; nothing here comes from the encrypted blob.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HeaderTech {
+    pub version: u32,
+    pub algorithm: String,
+    /// The KDF name exactly as stored (kept even when unknown to this build).
+    pub kdf_name: String,
+    /// Parsed spec with the file's parameters; `None` for an unknown name.
+    pub kdf: Option<KdfSpec>,
+}
+
+/// Reads [`HeaderTech`] from a vault file path. `None` if unreadable.
+pub fn header_tech(path: &Path) -> Option<HeaderTech> {
+    let repr = read_repr(path).ok()?;
+    Some(HeaderTech {
+        version: repr.version,
+        kdf: kdf_spec_from_section(&repr.kdf),
+        kdf_name: repr.kdf.algorithm,
+        algorithm: repr.algorithm,
+    })
+}
+
 /// The vault file's last-modified time — the "age" column of the access list
 /// (plaintext filesystem metadata; no password needed).
 pub fn file_modified(dir: &Path, username: &str) -> Option<std::time::SystemTime> {
@@ -887,6 +911,18 @@ mod tests {
         let v: serde_json::Value =
             serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
         v["version"].as_u64().unwrap() as u32
+    }
+
+    #[test]
+    fn header_tech_reads_without_the_password() {
+        let dir = TempDir::new().unwrap();
+        let v = Vault::create(dir.path(), "bruno", "pw", Algorithm::ChaCha20Poly1305, fast_kdf(), "Vanilla").unwrap();
+        let h = header_tech(&v.path).expect("header readable");
+        assert_eq!(h.version, FORMAT_VERSION);
+        assert_eq!(h.algorithm, Algorithm::ChaCha20Poly1305.name());
+        assert_eq!(h.kdf, Some(fast_kdf()));
+        assert_eq!(h.kdf_name, fast_kdf().name());
+        assert!(header_tech(&dir.path().join("missing.vault")).is_none());
     }
 
     #[test]

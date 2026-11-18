@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DataShield Components</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tokens.css">
+<script>
+  const q = new URLSearchParams(location.search);
+  if (q.get("theme")) document.documentElement.dataset.theme = q.get("theme");
+  window.SPLIT = !q.get("theme") && !q.get("solo");
+</script>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg-window);color:var(--fg);font:var(--t-body);-webkit-font-smoothing:antialiased}
+.split{display:grid;grid-template-columns:1fr 1fr;height:100vh}.split iframe{border:0;width:100%;height:100%}
+.board{padding:40px 40px 64px;max-width:760px;margin:0 auto}
+.board>header{display:flex;align-items:center;gap:14px;margin-bottom:36px}
+.board>header svg{width:28px;height:28px;color:var(--mark-gold)}
+h1{font:var(--t-title);letter-spacing:-.02em;margin:0}
+.sub{font:var(--t-small);color:var(--fg-3)}
+section{margin:0 0 36px;padding-top:14px;border-top:2px solid var(--fg)}
+h2{font:var(--t-label);text-transform:uppercase;letter-spacing:.16em;color:var(--fg-2);margin:0 0 16px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.stack{display:flex;flex-direction:column;gap:12px}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+/* mark */
+.marks{display:flex;align-items:end;gap:20px}.marks svg{color:var(--mark-gold)}
+.marks .ink{color:var(--fg)}
+.tile{width:64px;height:64px;border-radius:15px;background:var(--mark-ground);display:grid;place-items:center;box-shadow:inset 0 0 0 2px rgba(217,168,40,.85)}
+.tile svg{width:30px;height:30px;color:var(--mark-gold)}
+.ae{font:900 30px/1 var(--sans);letter-spacing:-.04em}
+.cap{font:var(--t-mono-xs);color:var(--fg-3);margin-top:6px;text-align:center}
+/* swatches */
+.sw{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.sw>div>div{height:44px;border-radius:var(--r-ctl);box-shadow:inset 0 0 0 1px var(--line)}
+.sw span{display:block;font:var(--t-mono-xs);color:var(--fg-3);margin-top:4px}
+/* type */
+.t-d{font:var(--t-display);letter-spacing:-.03em}.t-t{font:var(--t-title);letter-spacing:-.02em}.t-h{font:var(--t-heading);letter-spacing:-.01em}
+.t-l{font:var(--t-label);text-transform:uppercase;letter-spacing:.16em;color:var(--fg-3)}.t-m{font:var(--t-mono)}.t-otp{font:var(--t-mono-lg);letter-spacing:.08em}
+/* buttons */
+.btn{height:40px;padding:0 20px;border-radius:var(--r-pill);border:1px solid transparent;font:700 14px/1 var(--sans);display:inline-flex;align-items:center;gap:8px;cursor:pointer;transition:background var(--dur-tap) var(--ease),transform var(--dur-tap) var(--ease),border-color var(--dur-tap)}
+.btn:active{transform:scale(.98)}
+.btn-solid{background:var(--solid-bg);color:var(--solid-fg)}.btn-solid:hover{opacity:.92}
+.btn-ghost{background:transparent;color:var(--fg);border-color:var(--line-2)}.btn-ghost:hover{border-color:var(--fg)}
+.btn-danger{background:transparent;color:var(--danger);border-color:currentColor}.btn-danger:hover{background:color-mix(in srgb,var(--danger) 8%,transparent)}
+.btn-sm{height:32px;padding:0 14px;font-size:13px}.btn[disabled]{opacity:.4;cursor:default}
+.ibtn{width:32px;height:32px;border-radius:var(--r-ctl);display:grid;place-items:center;border:0;background:transparent;color:var(--fg-3);cursor:pointer}
+.ibtn:hover{background:var(--hover);color:var(--fg)}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+/* segmented */
+.seg{position:relative;display:inline-flex;height:var(--seg-h);padding:var(--seg-pad);border-radius:var(--r-pill);background:var(--seg-bg);box-shadow:inset 0 0 0 1px var(--seg-border)}
+.seg button{position:relative;z-index:1;width:var(--seg-seg-w);border:0;background:none;border-radius:var(--r-pill);color:var(--seg-fg);display:grid;place-items:center;cursor:pointer;transition:color var(--dur-ease) var(--ease)}
+.seg button:hover{color:var(--fg-2)}.seg button[aria-checked=true]{color:var(--seg-fg-on)}
+.seg button svg{width:18px;height:18px}
+.seg .thumb{position:absolute;top:var(--seg-pad);left:var(--seg-pad);bottom:var(--seg-pad);width:var(--seg-seg-w);border-radius:var(--r-pill);background:var(--seg-thumb);box-shadow:var(--seg-thumb-shadow);transition:transform var(--dur-glide) var(--ease-glide),background var(--dur-ease) var(--ease)}
+.seg[data-mode=dev] .thumb{transform:translateX(var(--seg-seg-w));background:var(--seg-thumb-dev)}
+.seg[data-mode=dev] button[aria-checked=true]{color:var(--seg-fg-dev)}
+.modelabel{font:var(--t-small);color:var(--fg-3)}.modelabel b{color:var(--fg);font-weight:600}
+@media (prefers-reduced-motion:reduce){.seg .thumb{transition-duration:var(--dur-reduced)}}
+/* inputs */
+.field{display:flex;flex-direction:column;gap:6px;width:280px}
+.field label{font:var(--t-label);text-transform:uppercase;letter-spacing:.16em;color:var(--fg-3)}
+.input{height:40px;border-radius:var(--r-row);border:1px solid var(--line-2);background:var(--field-bg);color:var(--fg);font:var(--t-body);padding:0 12px;outline:none;transition:border-color var(--dur-tap)}
+.input:focus{border-color:var(--fg);box-shadow:0 0 0 3px var(--hover)}
+.input.err{border-color:var(--danger)}.hint{font:var(--t-small);color:var(--danger)}
+.input.lg{height:48px;border-radius:var(--r-card);font-size:15px}
+/* surface pane (one level) */
+.pane{background:var(--bg-surface);border-radius:var(--r-panel);box-shadow:var(--shadow-card);padding:8px}
+.pane.pad{padding:20px}
+/* rows */
+.lrow{display:flex;align-items:center;gap:12px;height:52px;padding:0 10px;border-radius:var(--r-row);cursor:pointer;transition:background var(--dur-tap)}
+.lrow:hover,.lrow.hov{background:var(--row-hover)}.lrow.on{background:var(--row-sel)}
+.mono-tile{width:32px;height:32px;border-radius:var(--r-ctl);display:grid;place-items:center;font:900 14px/1 var(--sans);color:var(--paper);background:var(--c)}
+.lrow .t{font:var(--t-body-strong)}.lrow .s{font:var(--t-small);color:var(--fg-3)}
+.lrow .meta{margin-left:auto;font:var(--t-mono-xs);color:var(--dev-accent)}
+/* chips */
+.chip{height:22px;padding:0 9px;border-radius:var(--r-pill);font:600 11px/22px var(--sans);display:inline-flex;align-items:center;gap:5px;background:var(--hover);color:var(--fg-2)}
+.chip.acc{background:var(--accent-soft);color:var(--accent)}
+.chip.out{background:none;box-shadow:inset 0 0 0 1px var(--line-2)}
+.chip.secret{background:none;color:var(--danger);box-shadow:inset 0 0 0 1px currentColor;letter-spacing:.12em;font-size:10px}
+.chip.dev{background:var(--dev-accent-soft);color:var(--dev-accent);font:500 11px/22px var(--mono)}
+.chip.star{color:var(--star);background:none;padding:0}
+/* toast */
+.toast{display:inline-flex;align-items:center;gap:10px;height:40px;padding:0 8px 0 16px;border-radius:var(--r-pill);background:var(--solid-bg);color:var(--solid-fg);font:600 13px/1 var(--sans);box-shadow:var(--shadow-float)}
+.toast .ring{width:18px;height:18px}
+.toast .undo{border:0;background:none;color:inherit;opacity:.7;font:inherit;padding:6px 10px;border-radius:var(--r-pill);cursor:pointer}
+.toast.err{background:var(--danger);color:var(--paper)}
+/* lightbox */
+.lb{position:relative;height:200px;border-radius:var(--r-panel);overflow:hidden;background:rgba(10,14,19,.82);box-shadow:inset 0 0 0 1px var(--line);display:grid;place-items:center}
+.lb .img{width:220px;height:140px;border-radius:var(--r-card);background:linear-gradient(135deg,#8ec5e6,#d9a828 60%,#8a4b5e);box-shadow:0 20px 50px -10px rgba(0,0,0,.6)}
+.lb .x{position:absolute;top:12px;right:12px;width:32px;height:32px;border-radius:var(--r-pill);border:0;background:rgba(242,240,234,.14);color:#f2f0ea;display:grid;place-items:center}
+.lb .cap2{position:absolute;bottom:12px;left:0;right:0;text-align:center;font:var(--t-mono-xs);color:rgba(242,240,234,.7)}
+/* settings rows */
+.srow{display:flex;align-items:center;gap:16px;min-height:56px;padding:10px 14px;border-top:1px solid var(--line)}
+.srow:first-child{border-top:0}
+.srow .lbl{flex:1}.srow .lbl b{display:block;font:var(--t-body-strong)}.srow .lbl span{font:var(--t-small);color:var(--fg-3)}
+.sw-t{position:relative;width:var(--switch-w);height:var(--switch-h);border-radius:var(--r-pill);background:var(--switch-off);border:0;cursor:pointer;transition:background var(--dur-ease) var(--ease)}
+.sw-t::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--switch-knob);box-shadow:0 1px 2px rgba(0,0,0,.2);transition:transform var(--dur-ease) var(--ease)}
+.sw-t[aria-checked=true]{background:var(--switch-on)}.sw-t[aria-checked=true]::after{transform:translateX(16px);background:var(--switch-knob)}
+:root:not([data-theme=dark]) .sw-t[aria-checked=true]::after{background:var(--paper)}
+.sel{height:32px;border-radius:var(--r-ctl);border:1px solid var(--line-2);background:var(--field-bg);color:var(--fg);font:500 13px/1 var(--sans);padding:0 30px 0 10px;appearance:none;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 15px) 14px,calc(100% - 11px) 14px;background-size:4px 4px;background-repeat:no-repeat}
+.step{display:inline-flex;align-items:center;height:32px;border-radius:var(--r-ctl);box-shadow:inset 0 0 0 1px var(--line-2)}
+.step button{width:30px;height:32px;border:0;background:none;color:var(--fg-2);font:600 15px/1 var(--sans);cursor:pointer;border-radius:var(--r-ctl)}
+.step button:hover{background:var(--hover)}.step output{min-width:44px;text-align:center;font:var(--t-mono)}
+.srow .input{width:200px;height:32px;border-radius:var(--r-ctl);font:var(--t-mono-sm)}
+.secret-bar{box-shadow:inset 3px 0 0 var(--danger)}
+.dev-only{display:none}[data-dev] .dev-only{display:block}[data-dev] dl.tech.dev-only{display:grid}[data-dev] .srow.dev-only{display:flex}[data-dev] span.dev-only,[data-dev] .lrow .dev-only{display:inline}
+.grouphead{font:var(--t-label);text-transform:uppercase;letter-spacing:.16em;color:var(--dev-accent);padding:16px 14px 6px;display:flex;align-items:center;gap:8px}
+/* tech panel */
+.tech{margin-top:14px;background:var(--tech-bg);border-left:2px solid var(--tech-rule);border-radius:0 var(--r-ctl) var(--r-ctl) 0;padding:var(--tech-pad);display:grid;grid-template-columns:max-content 1fr;gap:var(--tech-gap);font:var(--t-mono-sm)}
+.tech dt{color:var(--tech-key)}.tech dd{margin:0;color:var(--tech-val);word-break:break-all}
+.detail h3{font:var(--t-title);letter-spacing:-.02em;margin:0}
+.kv{display:grid;grid-template-columns:110px 1fr auto;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+.kv .k{font:var(--t-label);text-transform:uppercase;letter-spacing:.16em;color:var(--fg-3)}.kv .v{font:var(--t-body)}.kv .v.m{font:var(--t-mono)}
+.kv .ft{font:var(--t-mono-xs);color:var(--dev-accent);margin-left:6px}
+.vcard{display:flex;flex-direction:column;gap:10px;width:272px;padding:18px;border-radius:var(--r-card);background:var(--bg-surface);box-shadow:var(--shadow-tile)}
+.vcard .mono-tile{width:44px;height:44px;border-radius:var(--r-card);font-size:20px}
+.vcard b{font:var(--t-heading)}.vcard .s{font:var(--t-small);color:var(--fg-3)}
+.vcard .tech{margin-top:4px;grid-template-columns:max-content 1fr;font:var(--t-mono-xs)}
+.icons{display:flex;gap:18px;color:var(--fg-2)}.icons svg{width:24px;height:24px}
+.note{font:var(--t-small);color:var(--fg-3);margin-top:8px}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="ic-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.8 20c.9-3.7 3.8-5.8 7.2-5.8s6.3 2.1 7.2 5.8"/></symbol>
+  <symbol id="ic-dev" viewBox="0 0 24 24"><path d="M8.5 7.5 4 12l4.5 4.5M15.5 7.5 20 12l-4.5 4.5M13.4 5.5l-2.8 13"/></symbol>
+  <symbol id="ic-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></symbol>
+  <symbol id="ic-eye" viewBox="0 0 24 24"><path d="M2.8 12S6 5.8 12 5.8 21.2 12 21.2 12 18 18.2 12 18.2 2.8 12 2.8 12Z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+  <symbol id="ic-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="2.5"/><path d="M8.2 10.5V8a3.8 3.8 0 0 1 7.6 0v2.5"/></symbol>
+  <symbol id="ic-x" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+  <symbol id="ic-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="ic-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4 18 18M6 18l1.6-1.6M16.4 7.6 18 6"/></symbol>
+  <symbol id="mark" viewBox="0 0 24 24"><path d="M12 2.5 21.5 12 12 21.5 2.5 12Z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/></symbol>
+</svg>
+<div id="root"></div>
+<template id="board">
+<main class="board" id="b">
+  <header><svg><use href="#mark"/></svg><div><h1>DataShield</h1><div class="sub">Design system v2 · <span class="themename"></span></div></div>
+    <div style="margin-left:auto" class="row"><span class="modelabel">Modalità <b class="mname">Utente</b></span>
+      <div class="seg" role="radiogroup" aria-label="Modalità" data-mode="user">
+        <span class="thumb"></span>
+        <button role="radio" aria-checked="true" aria-label="Utente" data-m="user"><svg class="i"><use href="#ic-user"/></svg></button>
+        <button role="radio" aria-checked="false" aria-label="Sviluppatore" data-m="dev"><svg class="i"><use href="#ic-dev"/></svg></button>
+      </div></div>
+  </header>
+
+  <section><h2>Marchio</h2>
+    <div class="marks">
+      <div><svg width="16" height="16"><use href="#mark"/></svg><div class="cap">16</div></div>
+      <div><svg width="24" height="24"><use href="#mark"/></svg><div class="cap">24</div></div>
+      <div><svg width="48" height="48"><use href="#mark"/></svg><div class="cap">48</div></div>
+      <div><svg width="24" height="24" class="ink"><use href="#mark"/></svg><div class="cap">ink</div></div>
+      <div><div class="tile"><svg><use href="#mark"/></svg></div><div class="cap">app tile</div></div>
+      <div style="margin-left:auto;text-align:right"><div class="ae">Æ</div><div class="cap">Aeratic</div></div>
+    </div>
+  </section>
+
+  <section><h2>Colore</h2>
+    <div class="sw">
+      <div><div style="background:var(--bg-window)"></div><span>window</span></div>
+      <div><div style="background:var(--bg-surface)"></div><span>surface</span></div>
+      <div><div style="background:var(--fg)"></div><span>fg</span></div>
+      <div><div style="background:var(--accent)"></div><span>accent</span></div>
+      <div><div style="background:var(--danger)"></div><span>danger</span></div>
+      <div><div style="background:var(--dev-accent-bg)"></div><span>dev</span></div>
+      <div><div style="background:var(--vault-plum)"></div><span>v·plum</span></div>
+      <div><div style="background:var(--vault-ink-fill)"></div><span>v·ink</span></div>
+      <div><div style="background:var(--vault-gold)"></div><span>v·gold</span></div>
+      <div><div style="background:var(--vault-sea)"></div><span>v·sea</span></div>
+      <div><div style="background:var(--vault-moss)"></div><span>v·moss</span></div>
+      <div><div style="background:var(--mark-gold)"></div><span>mark</span></div>
+    </div>
+  </section>
+
+  <section><h2>Tipografia</h2>
+    <div class="stack">
+      <div class="t-d">Scegli un vault</div>
+      <div class="t-t">Personale</div>
+      <div class="t-h">Accesso GitHub</div>
+      <div>Il testo dell'interfaccia è Archivo 14/1.5, calmo e leggibile.</div>
+      <div class="t-l">Nome utente</div>
+      <div class="t-m">~/Library/DataShield/personale.dsv</div>
+      <div class="t-otp">482 913</div>
+    </div>
+  </section>
+
+  <section><h2>Pulsanti e icone</h2>
+    <div class="row">
+      <button class="btn btn-solid">Sblocca</button>
+      <button class="btn btn-ghost">Annulla</button>
+      <button class="btn btn-danger">Elimina vault</button>
+      <button class="btn btn-solid btn-sm">Salva</button>
+      <button class="btn btn-ghost btn-sm" disabled>Disattivato</button>
+      <button class="ibtn" aria-label="Copia"><svg class="i"><use href="#ic-copy"/></svg></button>
+    </div>
+    <div class="icons" style="margin-top:16px">
+      <svg class="i"><use href="#ic-user"/></svg><svg class="i"><use href="#ic-dev"/></svg><svg class="i"><use href="#ic-copy"/></svg><svg class="i"><use href="#ic-eye"/></svg><svg class="i"><use href="#ic-lock"/></svg><svg class="i"><use href="#ic-gear"/></svg><svg class="i"><use href="#ic-check"/></svg><svg class="i"><use href="#ic-x"/></svg>
+    </div>
+  </section>
+
+  <section><h2>Campi</h2>
+    <div class="row" style="align-items:start">
+      <div class="field"><label>Nome utente</label><input class="input" value="bruno@aeratic.com"></div>
+      <div class="field"><label>Password principale</label><input class="input err" type="password" value="sbagliata"><span class="hint">Password errata. Riprova.</span></div>
+      <div class="field"><label>Sblocco</label><input class="input lg" type="password" placeholder="Password del vault"></div>
+    </div>
+  </section>
+
+  <section><h2>Vault (Accesso)</h2>
+    <div class="row" style="align-items:start">
+      <div class="vcard"><div class="mono-tile" style="--c:var(--vault-plum)">P</div><div><b>Personale</b><div class="s">142 elementi · aperto ieri</div></div>
+        <dl class="tech dev-only"><dt>cipher</dt><dd>xchacha20poly1305</dd><dt>kdf</dt><dd>argon2id 256M·3</dd><dt>format</dt><dd>v3</dd><dt>file</dt><dd>personale.dsv · 412K</dd></dl></div>
+      <div class="vcard"><div class="mono-tile" style="--c:var(--vault-sea)">L</div><div><b>Lavoro</b><div class="s">38 elementi</div></div>
+        <dl class="tech dev-only"><dt>cipher</dt><dd>xchacha20poly1305</dd><dt>kdf</dt><dd>argon2id 256M·3</dd><dt>format</dt><dd>v3</dd><dt>file</dt><dd>lavoro.dsv · 96K</dd></dl></div>
+    </div>
+    <p class="note">Modalità Sviluppatore: il pannello tecnico appare sotto il nome, dentro la stessa superficie.</p>
+  </section>
+
+  <section><h2>Righe e chip</h2>
+    <div class="pane">
+      <div class="lrow"><div class="mono-tile" style="--c:var(--vault-ink-fill)">G</div><div><div class="t">GitHub</div><div class="s">bruno@aeratic.com</div></div><span class="meta dev-only">login · 7f3a…c2</span></div>
+      <div class="lrow hov"><div class="mono-tile" style="--c:var(--vault-moss)">F</div><div><div class="t">Fastweb</div><div class="s">Router di casa</div></div><span class="meta dev-only">wifi · 1b90…44</span></div>
+      <div class="lrow on"><div class="mono-tile" style="--c:var(--vault-gold)">B</div><div><div class="t">Banca</div><div class="s">Conto corrente</div></div><span class="meta dev-only">card · e0d1…9a</span></div>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <span class="chip">Login</span><span class="chip acc">Preferito</span><span class="chip out">3 campi</span><span class="chip secret">SECRET LEAVES</span><span class="chip dev">totp/sha1</span><span class="chip star">★</span>
+    </div>
+  </section>
+
+  <section><h2>Dettaglio</h2>
+    <div class="pane pad detail">
+      <div class="row"><div class="mono-tile" style="--c:var(--vault-ink-fill);width:44px;height:44px;border-radius:14px;font-size:20px">G</div><div><h3>GitHub</h3><div class="sub">github.com</div></div>
+        <div style="margin-left:auto" class="row"><button class="ibtn" aria-label="Mostra"><svg class="i"><use href="#ic-eye"/></svg></button><button class="ibtn" aria-label="Copia"><svg class="i"><use href="#ic-copy"/></svg></button></div></div>
+      <div style="margin-top:16px">
+        <div class="kv"><span class="k">Utente</span><span class="v">bruno@aeratic.com<span class="ft dev-only">text</span></span><button class="ibtn"><svg class="i"><use href="#ic-copy"/></svg></button></div>
+        <div class="kv"><span class="k">Password</span><span class="v m">••••••••••••<span class="ft dev-only">secret</span></span><button class="ibtn"><svg class="i"><use href="#ic-copy"/></svg></button></div>
+        <div class="kv"><span class="k">Codice</span><span class="v t-otp" style="font-size:18px">482 913<span class="ft dev-only">totp</span></span><button class="ibtn"><svg class="i"><use href="#ic-copy"/></svg></button></div>
+      </div>
+      <dl class="tech dev-only"><dt>id</dt><dd>7f3a9e12-04bc-4d1e-9a51-2c8e6f0b33c2</dd><dt>created</dt><dd>2025-03-14T09:22:51Z</dd><dt>modified</dt><dd>2026-11-02T18:04:10Z</dd><dt>kind</dt><dd>login</dd></dl>
+    </div>
+  </section>
+
+  <section><h2>Impostazioni</h2>
+    <div class="pane" style="padding:4px 6px">
+      <div class="srow"><div class="lbl"><b>Modalità</b><span>Sviluppatore mostra dettagli tecnici ovunque.</span></div>
+        <div class="seg" role="radiogroup" aria-label="Modalità" data-mode="user"><span class="thumb"></span>
+          <button role="radio" aria-checked="true" aria-label="Utente" data-m="user"><svg class="i"><use href="#ic-user"/></svg></button>
+          <button role="radio" aria-checked="false" aria-label="Sviluppatore" data-m="dev"><svg class="i"><use href="#ic-dev"/></svg></button></div></div>
+      <div class="srow"><div class="lbl"><b>Icone dei siti</b><span>Scarica le favicon dei siti salvati.</span></div><button class="sw-t" role="switch" aria-checked="true"></button></div>
+      <div class="srow"><div class="lbl"><b>Blocco automatico</b><span>Dopo un periodo di inattività.</span></div><select class="sel"><option>5 minuti</option></select></div>
+      <div class="srow"><div class="lbl"><b>Cancella appunti</b><span>Secondi prima di svuotarli.</span></div><div class="step"><button>−</button><output>30</output><button>+</button></div></div>
+      <div class="srow secret-bar"><div class="lbl"><b>Rivela tramite MCP <span class="chip secret" style="margin-left:6px">SECRET LEAVES</span></b><span>Gli agenti possono leggere i valori.</span></div><button class="sw-t" role="switch" aria-checked="false"></button></div>
+      <div class="dev-only"><div class="grouphead"><svg class="i" style="width:16px;height:16px"><use href="#ic-dev"/></svg>Sviluppatore</div></div>
+      <div class="srow dev-only"><div class="lbl"><b>Server MCP</b><span>Socket locale per gli agenti.</span></div><input class="input" value="~/.datashield/mcp.sock"></div>
+      <div class="srow dev-only"><div class="lbl"><b>Token API</b><span>Scade tra 29 giorni.</span></div><input class="input" value="dsk_live_••••4f2a"></div>
+    </div>
+  </section>
+
+  <section><h2>Toast e lightbox</h2>
+    <div class="row">
+      <div class="toast"><svg class="i ring"><use href="#ic-check"/></svg>Password copiata · si cancella tra 30 s<button class="undo">Annulla</button></div>
+      <div class="toast err">Vault non trovato</div>
+    </div>
+    <div class="lb" style="margin-top:14px"><div class="img"></div><button class="x" aria-label="Chiudi"><svg class="i"><use href="#ic-x"/></svg></button><div class="cap2">passaporto.jpg · 1.2 MB</div></div>
+  </section>
+</main>
+</template>
+<script>
+const root = document.getElementById("root");
+if (window.SPLIT) {
+  root.outerHTML = '<div class="split"><iframe src="?theme=light" title="Chiaro"></iframe><iframe src="?theme=dark" title="Scuro"></iframe></div>';
+} else {
+  root.appendChild(document.getElementById("board").content.cloneNode(true));
+  const dark = document.documentElement.dataset.theme === "dark" || (!document.documentElement.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches);
+  document.querySelector(".themename").textContent = dark ? "notte" : "sabbia";
+  const b = document.getElementById("b");
+  function setMode(m) {
+    b.toggleAttribute("data-dev", m === "dev");
+    document.querySelector(".mname").textContent = m === "dev" ? "Sviluppatore" : "Utente";
+    document.querySelectorAll(".seg").forEach(s => { s.dataset.mode = m; s.querySelectorAll("button").forEach(x => x.setAttribute("aria-checked", x.dataset.m === m)); });
+  }
+  document.querySelectorAll(".seg button").forEach(x => x.addEventListener("click", () => setMode(x.dataset.m)));
+  document.querySelectorAll(".sw-t").forEach(x => x.addEventListener("click", () => x.setAttribute("aria-checked", x.getAttribute("aria-checked") !== "true")));
+  if (q.get("mode") === "dev") setMode("dev");
+}
+</script>
+</body>
+</html>

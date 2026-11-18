@@ -32,10 +32,27 @@ export type ItemDetail = {
   favorite: boolean;
   modified: string | null;
   created: string | null;
+  /** raw RFC 3339 timestamps (developer panel) */
+  createdAt: string | null;
+  modifiedAt: string | null;
   fields: FieldView[];
 };
 /** An access-screen card: what this app recorded the last time it opened the vault. */
-export type VaultCard = { name: string; items: number | null; lastOpened: number | null };
+export type VaultTech = {
+  algorithm: string; kdf: string; kdfParams: string; version: number; size: number; modified: number | null; path: string;
+};
+export type VaultCard = { name: string; items: number | null; lastOpened: number | null; tech: VaultTech | null };
+export type GuiPrefs = { mode: "user" | "developer"; theme: "system" | "light" | "dark"; language: "auto" | "it" | "en" };
+/** The TUI's settings.toml, as the GUI shows it (tokens never included). */
+export type Settings = {
+  lang: string; autolock: "off" | "1m" | "5m" | "15m"; confirmExit: boolean; reduceMotion: boolean; favicons: boolean;
+  loginAssist: boolean; loginTokenSet: boolean;
+  apiVaultUnlock: boolean; apiExposeItems: boolean; apiExposeMemo: boolean; apiReveal: boolean; apiTotp: boolean;
+  apiPort: number; apiSessionTtl: "5m" | "15m" | "1h" | "off"; apiTokenFile: boolean;
+  ragItems: boolean; ragMemo: boolean;
+};
+export type AllPrefs = { gui: GuiPrefs; settings: Settings; dataDir: string };
+export type DevStatus = { dataDir: string; agent: { file: boolean; port: number; listening: boolean }; modelPresent: boolean };
 export type TotpNow = { code: string; remaining: number };
 
 type Api = {
@@ -52,6 +69,15 @@ type Api = {
   favicon(id: string): Promise<string | null>;
   imageField(id: string, index: number): Promise<string | null>;
   onLocked(cb: () => void): Promise<UnlistenFn>;
+  getPrefs(): Promise<AllPrefs>;
+  setGuiPref(key: keyof GuiPrefs, value: string): Promise<AllPrefs>;
+  /** key in settings.toml spelling (snake_case) */
+  setSetting(key: string, value: boolean | number | string): Promise<AllPrefs>;
+  regenerateLoginToken(): Promise<AllPrefs>;
+  copyToken(which: "login" | "api"): Promise<void>;
+  devStatus(): Promise<DevStatus>;
+  quit(): Promise<void>;
+  onConfirmExit(cb: () => void): Promise<UnlistenFn>;
 };
 
 const tauriApi: Api = {
@@ -68,6 +94,14 @@ const tauriApi: Api = {
   favicon: (id) => invoke("favicon", { id }),
   imageField: (id, index) => invoke("image_field", { itemId: id, fieldIndex: index }),
   onLocked: (cb) => listen("vault-locked", cb),
+  getPrefs: () => invoke("get_prefs"),
+  setGuiPref: (key, value) => invoke("set_gui_pref", { key, value }),
+  setSetting: (key, value) => invoke("set_setting", { key, value }),
+  regenerateLoginToken: () => invoke("regenerate_login_token"),
+  copyToken: (which) => invoke("copy_token", { which }),
+  devStatus: () => invoke("dev_status"),
+  quit: () => invoke("quit_app"),
+  onConfirmExit: (cb) => listen("confirm-exit", cb),
 };
 
 const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;

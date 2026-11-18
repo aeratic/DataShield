@@ -1,10 +1,12 @@
 import { Wave } from "./Wave";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { animate, useReducedMotion, type Transition } from "motion/react";
+import { animate, useReducedMotionConfig, type Transition } from "motion/react";
 import * as m from "motion/react-m";
 import { api, type VaultCard } from "../api";
 import { glide, morph, reduced, shake, drift } from "../motion";
-import { errorText, openedText, t } from "../strings";
+import { bytes, errorText, openedText, stamp, t } from "../strings";
+import { usePrefs } from "../prefs";
+import { ModeToggle, TechPanel } from "./ModeToggle";
 import { initial, vaultColor } from "./Tile";
 
 // The access screen: vaults float as cards; the chosen one glides to the
@@ -35,7 +37,8 @@ function targets(n: number, sel: number | null, w: number): Target[] {
 }
 
 export function Access({ onUnlocked }: { onUnlocked: (name: string) => void }) {
-  const reduce = !!useReducedMotion();
+  const reduce = !!useReducedMotionConfig();
+  const { dev } = usePrefs();
   const [vaults, setVaults] = useState<VaultCard[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [sel, setSel] = useState<number | null>(null);
@@ -162,6 +165,7 @@ export function Access({ onUnlocked }: { onUnlocked: (name: string) => void }) {
         {t.appName}
         <small>by Aeratic</small>
       </div>
+      <ModeToggle className="amode" />
 
       <div className="ahead">
         <div className="akey">{t.access.key}</div>
@@ -198,6 +202,17 @@ export function Access({ onUnlocked }: { onUnlocked: (name: string) => void }) {
                 <span>{v.items !== null ? t.access.items(v.items) : ""}</span>
                 <span>{openedText(v.lastOpened)}</span>
               </div>
+              {dev && v.tech && (
+                <TechPanel className="vtech" rows={[
+                  [t.tech.cipher, v.tech.algorithm],
+                  [t.tech.kdf, v.tech.kdf],
+                  ...(v.tech.kdfParams ? [[t.tech.params, v.tech.kdfParams] as [string, string]] : []),
+                  [t.tech.format, `v${v.tech.version}`],
+                  [t.tech.size, bytes(v.tech.size)],
+                  [t.tech.modified, stamp(v.tech.modified)],
+                  [t.tech.path, v.tech.path.replace(/^.*[\\/]/, "…/"), v.tech.path],
+                ]} />
+              )}
               <div className="unlock">
                 <div>
                   <div className="uwrap" ref={chosen ? wrapRef : undefined}>

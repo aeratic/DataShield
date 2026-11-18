@@ -4,11 +4,24 @@ import * as m from "motion/react-m";
 import { api } from "./api";
 import { Access } from "./components/Access";
 import { VaultScreen } from "./components/VaultScreen";
+import { PrefsProvider, usePrefs } from "./prefs";
+import { errorText, t } from "./strings";
 
 // Activity pings to the Rust idle timer are throttled to one every 20 s.
 const HEARTBEAT_MS = 20_000;
 
 export default function App() {
+  const onError = useCallback(() => {}, []);
+  return (
+    <PrefsProvider onError={onError}>
+      <Shell />
+    </PrefsProvider>
+  );
+}
+
+function Shell() {
+  const { prefs } = usePrefs();
+  const [confirmExit, setConfirmExit] = useState(false);
   const [open, setOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<number>();
@@ -42,6 +55,13 @@ export default function App() {
     return () => evs.forEach((e) => window.removeEventListener(e, beat));
   }, [open]);
 
+  useEffect(() => {
+    const p = api.onConfirmExit(() => setConfirmExit(true));
+    return () => {
+      p.then((un) => un());
+    };
+  }, []);
+
   const lock = useCallback(() => {
     setOpen(false);
     api.lock().catch(() => {});
@@ -49,7 +69,7 @@ export default function App() {
 
   return (
     <LazyMotion features={domMax} strict>
-      <MotionConfig reducedMotion="user">
+      <MotionConfig reducedMotion={prefs?.settings.reduceMotion ? "always" : "user"}>
         {open ? (
           <m.div className="screen" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.45, delay: 0.05, ease: [0.2, 0.8, 0.2, 1] }}>
             <VaultScreen onLock={lock} notify={notify} />
@@ -58,6 +78,13 @@ export default function App() {
           <Access onUnlocked={() => setOpen(true)} />
         )}
         {toast && <div className="toast" role="status">{toast}</div>}
+        {confirmExit && (
+          <div className="confirm" role="alertdialog" aria-label={t.settings.confirmTitle}>
+            <b>{t.settings.confirmTitle}</b>
+            <button className="pill" onClick={() => setConfirmExit(false)}>{t.settings.confirmCancel}</button>
+            <button className="pill solid" onClick={() => api.quit().catch((e) => notify(errorText(e)))}>{t.settings.confirmClose}</button>
+          </div>
+        )}
       </MotionConfig>
     </LazyMotion>
   );

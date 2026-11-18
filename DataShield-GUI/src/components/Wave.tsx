@@ -81,7 +81,11 @@ export function Wave({ className }: { className?: string }) {
     const u = { res: U("u_res"), time: U("u_time"), speed: U("u_speed"), grain: U("u_grain"), warm: U("u_warm"), pixel: U("u_pixel"), base: U("u_base"), mouse: U("u_mouse"), mstr: U("u_mstr") };
 
     const dark = window.matchMedia("(prefers-color-scheme: dark)");
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const stillMq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const root = document.documentElement;
+    // the app's own theme / reduce-motion settings override the OS
+    const isNight = () => (root.dataset.theme ? root.dataset.theme === "dark" : dark.matches);
+    const still = { get matches() { return stillMq.matches || root.hasAttribute("data-reduce-motion"); } };
 
     const resize = () => {
       // half resolution is plenty for a pixelated field and keeps the webview cool
@@ -108,7 +112,7 @@ export function Wave({ className }: { className?: string }) {
     let raf = 0;
     const draw = () => {
       const t = (performance.now() - start) / 1000;
-      const night = dark.matches;
+      const night = isNight();
       const base = night ? NIGHT : SAND;
       mouse[0] = lerp(mouse[0], target[0], 0.08);
       mouse[1] = lerp(mouse[1], target[1], 0.08);
@@ -137,13 +141,16 @@ export function Wave({ className }: { className?: string }) {
     };
     run();
     document.addEventListener("visibilitychange", run);
-    still.addEventListener("change", run);
+    stillMq.addEventListener("change", run);
+    const watch = new MutationObserver(run);
+    watch.observe(root, { attributes: true, attributeFilter: ["data-theme", "data-reduce-motion"] });
     dark.addEventListener("change", draw);
 
     return () => {
       cancelAnimationFrame(raf);
       document.removeEventListener("visibilitychange", run);
-      still.removeEventListener("change", run);
+      stillMq.removeEventListener("change", run);
+      watch.disconnect();
       dark.removeEventListener("change", draw);
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointermove", onMove);

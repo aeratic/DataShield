@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { api, type ItemSummary, type Overview } from "../api";
+import { api, type DevStatus, type ItemSummary, type Overview } from "../api";
+import { usePrefs } from "../prefs";
+import { SettingsPage } from "./Settings";
+import { TechPanel } from "./ModeToggle";
 import { categoryChip, categoryName, errorText, t } from "../strings";
 import { Detail } from "./Detail";
 import { CategoryIcon, IconGear, IconGrid, IconLock, IconMemo, IconPlus, IconSearch, IconStar } from "./Icons";
@@ -13,6 +16,22 @@ export function VaultScreen({ onLock, notify }: { onLock: () => void; notify: (m
   const [query, setQuery] = useState("");
   const [byMeaning, setByMeaning] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const { dev, prefs } = usePrefs();
+  const [status, setStatus] = useState<DevStatus | null>(null);
+
+  // developer footer: data dir + agent API status, refreshed every 5 s
+  useEffect(() => {
+    if (!dev) return;
+    let live = true;
+    const poll = () => api.devStatus().then((s) => live && setStatus(s), () => {});
+    poll();
+    const h = setInterval(poll, 5000);
+    return () => {
+      live = false;
+      clearInterval(h);
+    };
+  }, [dev]);
 
   useEffect(() => {
     api.overview().then(setData, (e) => {
@@ -56,6 +75,7 @@ export function VaultScreen({ onLock, notify }: { onLock: () => void; notify: (m
   const selectedItem = data.items.find((i) => i.id === selected);
   const isOn = (v: View) => v.kind === view.kind && (v.kind !== "cat" || (view.kind === "cat" && v.id === view.id));
   const go = (v: View) => {
+    setSettingsOpen(false);
     setView(v);
     setQuery("");
   };
@@ -105,13 +125,25 @@ export function VaultScreen({ onLock, notify }: { onLock: () => void; notify: (m
               </button>
             ))}
           </nav>
-          <div className="lockhint">{t.side.lockHint}</div>
+          <div className="lockhint">{lockHint(prefs?.settings.autolock)}</div>
+          {dev && status && (
+            <TechPanel className="stech" rows={[
+              [t.tech.dataDir, status.dataDir.replace(/^\/Users\/[^/]+/, "~"), status.dataDir],
+              [t.tech.api, status.agent.listening ? t.tech.apiOn(status.agent.port) : t.tech.apiOff(status.agent.port)],
+              [t.tech.agentFile, status.agent.file ? t.tech.present : t.tech.absent],
+            ]} />
+          )}
           <div className="foot">
             <button className="btn-lock" onClick={onLock}><IconLock />{t.side.lock}</button>
-            <button className="ibtn" disabled title={t.access.soon} aria-label={t.side.settings}><IconGear /></button>
+            <button className={`ibtn${settingsOpen ? " on" : ""}`} title={t.side.settings} aria-label={t.side.settings} aria-pressed={settingsOpen} onClick={() => setSettingsOpen((o) => !o)}><IconGear /></button>
           </div>
         </aside>
 
+        {settingsOpen ? (
+          <main className="detail wide">
+            <SettingsPage notify={notify} onBack={() => setSettingsOpen(false)} />
+          </main>
+        ) : (<>
         <section className="list">
           <div className="lh">
             <label className="search">
@@ -167,7 +199,13 @@ export function VaultScreen({ onLock, notify }: { onLock: () => void; notify: (m
             </div>
           )}
         </main>
+        </>)}
       </div>
     </>
   );
+}
+
+function lockHint(autolock?: string): string {
+  if (autolock === "off") return t.settings.lockHintOff;
+  return t.settings.lockHintMin(autolock === "1m" ? 1 : autolock === "15m" ? 15 : 5);
 }

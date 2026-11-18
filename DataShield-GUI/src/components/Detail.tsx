@@ -2,7 +2,9 @@ import { useEffect, useState, type CSSProperties } from "react";
 import * as m from "motion/react-m";
 import { createPortal } from "react-dom";
 import { api, type FieldView, type ItemDetail } from "../api";
-import { categoryChip, errorText, fieldLabel, longDate, t } from "../strings";
+import { categoryChip, errorText, fieldLabel, longDate, stamp, t } from "../strings";
+import { usePrefs } from "../prefs";
+import { TechPanel } from "./ModeToggle";
 import { IconEdit, IconStarFilled } from "./Icons";
 import { ease } from "../motion";
 import { Tile } from "./Tile";
@@ -17,6 +19,17 @@ type Notify = (msg: string) => void;
 export function Detail({ itemId, notify }: { itemId: string; notify: Notify }) {
   const [item, setItem] = useState<ItemDetail | null>(null);
   const [revealed, setRevealed] = useState<Record<number, string>>({});
+  const { dev, prefs } = usePrefs();
+  const [model, setModel] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    if (!dev) return;
+    let live = true;
+    api.devStatus().then((s) => live && setModel(s.modelPresent), () => {});
+    return () => {
+      live = false;
+    };
+  }, [dev]);
 
   useEffect(() => {
     let live = true;
@@ -89,6 +102,7 @@ export function Detail({ itemId, notify }: { itemId: string; notify: Notify }) {
             {sites.map((f) => (
               <div className="f" key={f.index} style={nth(k++)}>
                 <div className="v">
+                  {dev && <span className="lab"><FieldTag field={f} solo /></span>}
                   <button className="link" onClick={() => api.openWebsite(item.id, f.index).catch((e) => notify(errorText(e)))}>
                     {f.value}
                   </button>
@@ -106,7 +120,7 @@ export function Detail({ itemId, notify }: { itemId: string; notify: Notify }) {
 
       {notes.map((f) => (
         <div className="sec" key={f.index}>
-          <div className="sk key">{f.key === "notes" ? t.detail.notes : fieldLabel(f.key, f.label)}</div>
+          <div className="sk key">{f.key === "notes" ? t.detail.notes : fieldLabel(f.key, f.label)}{!f.secret && <FieldTag field={f} />}</div>
           <div className="grp">
             {f.secret ? (
               row(f)
@@ -132,8 +146,22 @@ export function Detail({ itemId, notify }: { itemId: string; notify: Notify }) {
           <span>{item.created ? t.detail.created(longDate(item.created)) : ""}</span>
         </div>
       )}
+
+      <TechPanel className="dtech" rows={[
+        [t.tech.id, item.id],
+        [t.tech.created, stamp(item.createdAt)],
+        [t.tech.updated, stamp(item.modifiedAt)],
+        [t.tech.semantic, !prefs?.settings.ragItems ? t.tech.notIndexed : model === false ? t.tech.noModel : t.tech.indexed],
+      ]} />
     </div>
   );
+}
+
+/** Developer mode: the field's stored type and the role the app gave it. */
+function FieldTag({ field, solo }: { field: FieldView; solo?: boolean }) {
+  const { dev } = usePrefs();
+  if (!dev) return null;
+  return <span className={`ftag${solo ? " solo" : ""}`}>{field.kind}{field.role !== "other" && field.role !== field.kind ? ` · ${field.role}` : ""}{field.secret ? " · secret" : ""}</span>;
 }
 
 function useCopy(itemId: string, index: number, notify: Notify) {
@@ -170,7 +198,7 @@ function FieldRow({ i, itemId, field, revealed, onToggle, solidCopy, notify }: {
   return (
     <div className="f" style={nth(i)}>
       <div className="v">
-        <span className="lab">{fieldLabel(field.key, field.label)}</span>
+        <span className="lab">{fieldLabel(field.key, field.label)}<FieldTag field={field} /></span>
         {body}
       </div>
       {!picture && (
@@ -237,7 +265,7 @@ function TotpRow({ i, itemId, field, notify }: { i: number; itemId: string; fiel
   return (
     <div className="f" style={nth(i)}>
       <div className="v">
-        <span className="lab">{field.key === "totp" ? t.detail.oneTimePassword : fieldLabel(field.key, field.label)}</span>
+        <span className="lab">{field.key === "totp" ? t.detail.oneTimePassword : fieldLabel(field.key, field.label)}<FieldTag field={field} /></span>
         <div className="otp">{code.slice(0, 3)}<em />{code.slice(3)}</div>
       </div>
       <div className="cd">
