@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence } from "motion/react";
+import { Wave } from "./Wave";
 import * as m from "motion/react-m";
 import { ease, glide } from "../motion";
 import { Modal } from "./Modal";
@@ -240,16 +241,8 @@ export function VaultScreen({ onLock, notify }: { onLock: () => void; notify: (m
       {settingsOpen ? (
         <m.div key="settings" className="setwin" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}
           transition={{ ...glide, opacity: ease }}>
-          <div className="setbar">
-            <button className="aback" onClick={() => setSettingsOpen(false)}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
-              {t.settings.back}
-            </button>
-            <h1>{t.settings.title}</h1>
-          </div>
-          <div className="setbody">
-            <SettingsPage screen notify={notify} vault={data.name} onBack={() => setSettingsOpen(false)} />
-          </div>
+          <SettingsPage notify={notify} vault={data.name} where={data.where} path={data.tech?.path ?? null}
+            onBack={() => setSettingsOpen(false)} onLock={onLock} />
         </m.div>
       ) : (
       <m.div key="vault" className="win" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}
@@ -346,6 +339,7 @@ export function VaultScreen({ onLock, notify }: { onLock: () => void; notify: (m
         </section>
 
         <main className="detail">
+          <div className="dwavewrap" aria-hidden="true"><Wave className="dwave" /></div>
           {creating ? (
             <>
               <div className="dbar">

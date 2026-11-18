@@ -231,14 +231,15 @@ export function ImportSheet({ file, onOpened, onCancel }: { file: string; onOpen
 }
 
 /** Settings → Vault → master password: current + new + confirm, inline. */
-export function ChangePassword({ notify }: { notify: (m: string) => void }) {
-  const [open, setOpen] = useState(false);
+/** The master password change, as the body of a Modal. */
+export function ChangePassword({ notify, onClose }: { notify: (m: string) => void; onClose: () => void }) {
   const [level, setLevel] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const cur = useRef<HTMLInputElement>(null);
   const next = useRef<HTMLInputElement>(null);
   const conf = useRef<HTMLInputElement>(null);
+  useEffect(() => { cur.current?.focus(); }, []);
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (busy || !cur.current || !next.current || !conf.current) return;
@@ -247,8 +248,7 @@ export function ChangePassword({ notify }: { notify: (m: string) => void }) {
     try {
       await api.changePassword(cur.current.value, next.current.value, conf.current.value);
       notify(t.pw.done);
-      setOpen(false);
-      setLevel(null);
+      onClose();
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -257,9 +257,7 @@ export function ChangePassword({ notify }: { notify: (m: string) => void }) {
     }
   }
   return (
-    <AutoHeight className="pwbox">
-    {!open ? <button className="pill" onClick={() => setOpen(true)}>{t.pw.changeBtn}</button> : (
-    <m.form className="pwform" onSubmit={submit} autoComplete="off" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} transition={ease}>
+    <form className="pwform" onSubmit={submit} autoComplete="off">
       <label className="fld"><span>{t.pw.current}</span><input ref={cur} className="ed-in" type="password" onInput={() => setError(null)} /></label>
       <label className="fld"><span>{t.pw.next}</span>
         <input ref={next} className="ed-in" type="password" autoComplete="new-password"
@@ -269,11 +267,9 @@ export function ChangePassword({ notify }: { notify: (m: string) => void }) {
       <label className="fld"><span>{t.pw.confirm}</span><input ref={conf} className="ed-in" type="password" autoComplete="new-password" onInput={() => setError(null)} /></label>
       <Reveal show={!!error}><div className="amsg on" role="alert">{error}</div></Reveal>
       <div className="sheet-btns">
-        <button type="button" className="pill" disabled={busy} onClick={() => { setOpen(false); setError(null); setLevel(null); }}>{t.pw.cancel}</button>
+        <button type="button" className="pill" disabled={busy} onClick={onClose}>{t.pw.cancel}</button>
         <button type="submit" className="pill solid" disabled={busy}>{busy ? t.pw.applying : t.pw.apply}</button>
       </div>
-    </m.form>
-    )}
-    </AutoHeight>
+    </form>
   );
 }
