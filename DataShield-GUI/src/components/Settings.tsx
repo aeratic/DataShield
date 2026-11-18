@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { api, type DevStatus } from "../api";
+import { api, type BrowserInfo, type DevStatus, type SyncForm, type SyncInfo, type SyncReport } from "../api";
 import { usePrefs } from "../prefs";
-import { t } from "../strings";
+import { errorText, shortWhen, stamp, t } from "../strings";
 import { ModeToggle } from "./ModeToggle";
 import { ChangePassword } from "./VaultForms";
 
@@ -10,8 +10,8 @@ type Notify = (msg: string) => void;
 // The settings page, inside the vault screen. It edits the TUI's
 // settings.toml (shared) and gui.toml (desktop only); every change is saved
 // at once. Developer rows appear only in Developer mode.
-export function SettingsPage({ notify, onBack }: { notify: Notify; onBack: () => void }) {
-  const { prefs, dev, setGui, setSetting, replace } = usePrefs();
+export function SettingsPage({ notify, vault, onBack }: { notify: Notify; vault: string; onBack: () => void }) {
+  const { prefs, dev, setGui, setSetting } = usePrefs();
   const [status, setStatus] = useState<DevStatus | null>(null);
 
   useEffect(() => {
@@ -74,24 +74,13 @@ export function SettingsPage({ notify, onBack }: { notify: Notify; onBack: () =>
         </Row>
       </Group>
 
+      <SyncGroup vault={vault} notify={notify} />
+
       <Group title={t.settings.browser}>
         <Row label={t.settings.loginAssist} hint={t.settings.loginAssistHint} leaks>
           <Switch on={s.loginAssist} onChange={set("login_assist")} />
         </Row>
-        {dev && (
-          <>
-            <Row label={t.settings.installExt} hint={t.settings.installExtHint} dev />
-            <Row label={t.settings.loginToken} hint={s.loginTokenSet ? t.settings.loginTokenHint : t.settings.loginTokenNone} dev>
-              {s.loginTokenSet && (
-                <div className="st-btns">
-                  <code className="st-code mask">••••••••••••</code>
-                  <button className="pill" onClick={() => api.copyToken("login").then(() => notify(t.settings.tokenCopied), () => notify(t.settings.saveFailed))}>{t.settings.copy}</button>
-                  <button className="pill" onClick={() => api.regenerateLoginToken().then((p) => { replace(p); notify(t.settings.regenerated); }, () => notify(t.settings.saveFailed))}>{t.settings.regenerate}</button>
-                </div>
-              )}
-            </Row>
-          </>
-        )}
+        <BrowserRows notify={notify} status={status} />
       </Group>
 
       {dev && (
@@ -136,18 +125,19 @@ export function SettingsPage({ notify, onBack }: { notify: Notify; onBack: () =>
         <Row label={t.settings.ragItems} hint={t.settings.ragItemsHint}>
           <Switch on={s.ragItems} onChange={set("rag_items")} />
         </Row>
-        {dev && (
-          <>
-            <Row label={t.settings.ragMemo} hint={t.settings.ragMemoHint} dev>
-              <Switch on={s.ragMemo} onChange={set("rag_memo")} />
-            </Row>
-            <Row label={t.settings.model} hint={t.settings.modelHint} dev>
-              <span className={`st-status${status?.modelPresent ? " ok" : ""}`}>
-                {status?.modelPresent ? t.settings.modelReady : t.settings.modelMissing}
-              </span>
-            </Row>
-          </>
-        )}
+        <Row label={t.settings.ragMemo} hint={t.settings.ragMemoHint}>
+          <Switch on={s.ragMemo} onChange={set("rag_memo")} />
+        </Row>
+        <Row label={t.settings.model} hint={t.settings.modelHint}>
+          {status?.modelPresent ? (
+            <span className="st-status ok">{t.settings.modelReady}</span>
+          ) : (
+            <div className="st-btns">
+              <span className="st-status">{t.settings.modelMissing}</span>
+              <button className="pill" onClick={() => api.ragDownload().then(() => notify(t.rag.downloading), (e) => notify(errorText(e)))}>{t.rag.download}</button>
+            </div>
+          )}
+        </Row>
       </Group>
 
       <button className="aback st-back" onClick={onBack}>
@@ -156,6 +146,135 @@ export function SettingsPage({ notify, onBack }: { notify: Notify; onBack: () =>
       </button>
     </div>
   );
+}
+
+/** The toast text of a finished sync round. */
+export function syncReportText(r: SyncReport): string {
+  switch (r.kind) {
+    case "pushed": return t.sync.pushed;
+    case "pulled": return t.sync.pulled;
+    case "up_to_date": return t.sync.upToDate;
+    case "diverged": return t.sync.diverged(r.local ?? 0, r.remote ?? 0);
+    default: return t.sync.failedMsg(r.message ?? "");
+  }
+}
+
+const EMPTY_SYNC: SyncForm = { host: "", user: "", remoteDir: "", keyPath: "", auto: false };
+
+/** Settings → Sync: the open vault's SSH endpoint (the TUI's sidecar). */
+function SyncGroup({ vault, notify }: { vault: string; notify: Notify }) {
+  const { dev } = usePrefs();
+  const [info, setInfo] = useState<SyncInfo | null | undefined>(undefined);
+  const [form, setForm] = useState<SyncForm | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    api.syncGet(vault).then(setInfo, () => setInfo(null));
+  }, [vault]);
+  if (info === undefined) return null;
+  const edit = (k: keyof SyncForm) => (v: string | boolean) => setForm((f) => ({ ...(f ?? EMPTY_SYNC), [k]: v }));
+  const save = () => form && api.syncSet(vault, form).then((i) => { setInfo(i); setForm(null); notify(t.sync.saved); }, (e) => notify(errorText(e)));
+  const now = () => {
+    setBusy(true);
+    api.syncNow().then((r) => {
+      notify(syncReportText(r));
+      api.syncGet(vault).then(setInfo, () => {});
+    }, (e) => notify(errorText(e))).finally(() => setBusy(false));
+  };
+  return (
+    <Group title={t.sync.group}>
+      {form ? (
+        <>
+          <Row label={t.sync.host} hint={t.sync.hostHint}><TextInput value={form.host} onChange={edit("host")} placeholder="vps.example.com" /></Row>
+          <Row label={t.sync.user} hint={t.sync.userHint}><TextInput value={form.user} onChange={edit("user")} placeholder="me" /></Row>
+          <Row label={t.sync.dir} hint={t.sync.dirHint}><TextInput value={form.remoteDir} onChange={edit("remoteDir")} placeholder="~/.datashield" /></Row>
+          <Row label={t.sync.key} hint={t.sync.keyHint}><TextInput value={form.keyPath} onChange={edit("keyPath")} placeholder="~/.ssh/id_ed25519" /></Row>
+          <Row label={t.sync.auto} hint={t.sync.autoHint}><Switch on={form.auto} onChange={edit("auto")} /></Row>
+          <div className="st-row st-actions">
+            {info && <button className="pill danger" onClick={() => api.syncRemove(vault).then(() => { setInfo(null); setForm(null); notify(t.sync.removed); }, (e) => notify(errorText(e)))}>{t.sync.remove}</button>}
+            <span className="st-fill" />
+            <button className="pill" onClick={() => setForm(null)}>{t.editor.cancel}</button>
+            <button className="pill solid" onClick={save}>{t.sync.save}</button>
+          </div>
+        </>
+      ) : info ? (
+        <>
+          <Row label={`${info.form.user}@${info.form.host}`} hint={t.sync.lead(vault)}>
+            <button className="pill" onClick={() => setForm({ ...info.form })}>{t.detail.edit}</button>
+          </Row>
+          <Row label={t.sync.last} hint={info.lastSynced ? `${t.sync.synced(shortWhen(info.lastSynced))} · ${stamp(info.lastSynced)}` : t.sync.never}>
+            <button className={`pill solid${busy ? " busy" : ""}`} disabled={busy} onClick={now}>{busy ? t.sync.syncing : t.sync.now}</button>
+          </Row>
+          {dev && (
+            <div className="st-row st-cmds">
+              <dl className="tech">
+                {info.commands.map((c, i) => <div key={i}><dt>{i === 0 ? "probe" : "sftp"}</dt><dd title={c}>{c}</dd></div>)}
+              </dl>
+            </div>
+          )}
+        </>
+      ) : (
+        <Row label={t.sync.notSet} hint={t.sync.lead(vault)}>
+          <button className="pill" onClick={() => setForm({ ...EMPTY_SYNC })}>{t.sync.setUp}</button>
+        </Row>
+      )}
+    </Group>
+  );
+}
+
+/** Settings → Browser: pairing (token + port), regenerate, install. */
+function BrowserRows({ notify, status }: { notify: Notify; status: DevStatus | null }) {
+  const { prefs, replace } = usePrefs();
+  const [token, setToken] = useState<string | null>(null);
+  const [browser, setBrowser] = useState<BrowserInfo | null>(null);
+  useEffect(() => {
+    api.browserInfo().then(setBrowser, () => {});
+  }, []);
+  // a shown token goes away by itself after a while
+  useEffect(() => {
+    if (!token) return;
+    const h = setTimeout(() => setToken(null), 30_000);
+    return () => clearTimeout(h);
+  }, [token]);
+  if (!prefs) return null;
+  const s = prefs.settings;
+  return (
+    <>
+      <Row label={t.pair.row} hint={s.loginTokenSet ? t.pair.hint : t.settings.loginTokenNone} wide={s.loginTokenSet}>
+        {s.loginTokenSet && (
+          <div className="pair">
+            <div className="pair-line">
+              <code className={`st-code${token ? "" : " mask"}`}>{token ?? "••••••••••••••••••••••••"}</code>
+              <button className="pill" onClick={() => token ? setToken(null) : api.revealLoginToken().then(setToken, (e) => notify(errorText(e)))}>{token ? t.pair.hide : t.pair.show}</button>
+              <button className="pill" onClick={() => api.copyToken("login").then(() => notify(t.settings.tokenCopied), (e) => notify(errorText(e)))}>{t.pair.copy}</button>
+            </div>
+            <div className="pair-line">
+              <span className="pair-k">{t.pair.port}</span>
+              <code className="st-code">{s.apiPort}</code>
+              <span className={`st-status${status?.agent.listening ? " ok" : ""}`}>{status?.agent.listening ? t.pair.listening : t.pair.notListening}</span>
+            </div>
+            <span className="pair-note">{t.pair.apiNeeded}</span>
+          </div>
+        )}
+      </Row>
+      {s.loginTokenSet && (
+        <Row label={t.pair.regenerate} hint={t.pair.regenerateHint}>
+          <button className="pill" onClick={() => api.regenerateLoginToken().then((p) => { replace(p); setToken(null); notify(t.settings.regenerated); }, () => notify(t.settings.saveFailed))}>{t.pair.regenerate}</button>
+        </Row>
+      )}
+      <Row label={t.pair.install} hint={browser?.storeUrl ? t.pair.installStore(browser.family) : t.pair.installLocal}>
+        <div className="st-btns">
+          <span className="st-status" title={browser?.name ?? undefined}>
+            {browser && browser.family !== "?" ? `${t.pair.browser}: ${browser.family}` : t.pair.unknownBrowser}
+          </span>
+          {browser?.storeUrl && <button className="pill" onClick={() => api.openStore().catch((e) => notify(errorText(e)))}>{t.pair.openStore}</button>}
+        </div>
+      </Row>
+    </>
+  );
+}
+
+function TextInput({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
+  return <input className="st-input" value={value} placeholder={placeholder} spellCheck={false} autoComplete="off" autoCapitalize="off" onChange={(e) => onChange(e.target.value)} />;
 }
 
 function Group({ title, dev, children }: { title: string; dev?: boolean; children: ReactNode }) {

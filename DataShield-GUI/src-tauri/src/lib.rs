@@ -13,10 +13,14 @@
 mod clip;
 mod edit;
 mod favicon;
+mod memo;
+mod pairing;
 mod paths;
 mod picture;
 mod prefs;
 mod recent;
+mod semantic;
+mod syncing;
 mod view;
 
 use datashield_core::model;
@@ -53,6 +57,10 @@ struct AppState {
     staged: Mutex<std::collections::HashMap<String, edit::StagedImage>>,
     /// The vault file picked on the Access screen, waiting for its password.
     picked_vault: Mutex<Option<PathBuf>>,
+    /// Semantic search: the shared model, its download, the index passes.
+    semantic: semantic::Semantic,
+    /// A sync round is out (an index pass then leaves the vault alone).
+    syncing: std::sync::atomic::AtomicBool,
 }
 
 impl AppState {
@@ -74,6 +82,7 @@ impl AppState {
         let was_open = self.vault().take().is_some();
         self.staged.lock().unwrap_or_else(|p| p.into_inner()).clear();
         self.clip.wipe_now();
+        self.semantic.unload();
         was_open
     }
 
@@ -128,6 +137,10 @@ struct VaultCard {
     last_opened: Option<u64>,
     /// Plaintext header + file metadata, for the developer panel.
     tech: Option<VaultTech>,
+    /// SSH sync is configured for this vault (sidecar present).
+    sync: bool,
+    /// RFC 3339 of the last successful sync, from the sidecar.
+    last_synced: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -185,7 +198,15 @@ fn list_vaults(state: State<'_, AppState>) -> Result<VaultList, String> {
         .into_iter()
         .map(|name| {
             let s = seen.get(&name);
-            VaultCard { items: s.map(|s| s.items), last_opened: s.map(|s| s.opened), tech: vault_tech(dir, &name), name }
+            let sc = datashield_core::sync::SyncConfig::load(dir, &name);
+            VaultCard {
+                items: s.map(|s| s.items),
+                last_opened: s.map(|s| s.opened),
+                tech: vault_tech(dir, &name),
+                sync: sc.is_some(),
+                last_synced: sc.and_then(|c| c.last_synced),
+                name,
+            }
         })
         .collect();
     Ok(VaultList { vaults })
@@ -194,7 +215,7 @@ fn list_vaults(state: State<'_, AppState>) -> Result<VaultList, String> {
 /// The one place the master password crosses from the webview. It is wiped
 /// here as soon as the key is derived; JS drops it the moment this returns.
 #[tauri::command]
-async fn unlock(state: State<'_, AppState>, name: String, password: String) -> Result<(), String> {
+async fn unlock(app: AppHandle, state: State<'_, AppState>, name: String, password: String) -> Result<(), String> {
     let mut password = Zeroizing::new(password);
     let dir = state.dir()?.clone();
     let result = Vault::open(&dir, &name, password.as_str());
@@ -205,6 +226,7 @@ async fn unlock(state: State<'_, AppState>, name: String, password: String) -> R
             state.clip.wipe_now();
             *state.vault() = Some(v);
             state.touch();
+            after_open(&app, &state);
             Ok(())
         }
         Err(UnlockError::WrongPassword) => Err(err::WRONG_PASSWORD.into()),
@@ -328,12 +350,13 @@ fn with_vault_mut<T>(state: &AppState, f: impl FnOnce(&mut Vault) -> Result<T, S
 /// Saves the editor's draft (new or existing item). Untouched secrets come
 /// back as `value: null` and keep their stored value. Returns the item id.
 #[tauri::command]
-fn save_item(state: State<'_, AppState>, draft: edit::Draft) -> Result<String, String> {
+fn save_item(app: AppHandle, state: State<'_, AppState>, draft: edit::Draft) -> Result<String, String> {
     let mut staged = std::mem::take(&mut *state.staged.lock().unwrap_or_else(|p| p.into_inner()));
     let r = with_vault_mut(&state, |v| edit::save_draft(v, draft, &mut staged));
     state.staged.lock().unwrap_or_else(|p| p.into_inner()).extend(staged);
     if r.is_ok() {
         record_count(&state);
+        after_change(&app, &state);
     }
     r
 }
@@ -345,9 +368,10 @@ fn record_count(state: &AppState) {
 }
 
 #[tauri::command]
-fn delete_item(state: State<'_, AppState>, id: String) -> Result<(), String> {
+fn delete_item(app: AppHandle, state: State<'_, AppState>, id: String) -> Result<(), String> {
     with_vault_mut(&state, |v| edit::delete_item(v, &id))?;
     record_count(&state);
+    after_change(&app, &state);
     Ok(())
 }
 
@@ -421,18 +445,20 @@ fn crypto_choices() -> edit::CryptoChoices {
     edit::crypto_choices()
 }
 
-fn adopt(state: &AppState, v: Vault) {
+fn adopt(app: &AppHandle, state: &AppState, v: Vault) {
     if let Ok(dir) = state.dir() {
         recent::record(dir, &v.username, v.items().len());
     }
     state.clip.wipe_now();
     *state.vault() = Some(v);
     state.touch();
+    after_open(app, state);
 }
 
 /// Creates a vault and opens it. The passwords are wiped here.
 #[tauri::command]
 async fn create_vault(
+    app: AppHandle,
     state: State<'_, AppState>,
     name: String,
     password: String,
@@ -447,7 +473,7 @@ async fn create_vault(
     })
     .await
     .map_err(|e| e.to_string())??;
-    adopt(&state, v);
+    adopt(&app, &state, v);
     Ok(())
 }
 
@@ -478,7 +504,7 @@ async fn pick_vault_file(app: AppHandle, state: State<'_, AppState>) -> Result<O
 /// Imports the picked file into the data directory (the TUI's import) and
 /// opens it. Returns the vault's name.
 #[tauri::command]
-async fn import_vault(state: State<'_, AppState>, password: String) -> Result<String, String> {
+async fn import_vault(app: AppHandle, state: State<'_, AppState>, password: String) -> Result<String, String> {
     let password = Zeroizing::new(password);
     let dir = state.dir()?.clone();
     let source = state.picked_vault.lock().unwrap_or_else(|p| p.into_inner()).clone().ok_or(err::NOT_FOUND)?;
@@ -487,7 +513,7 @@ async fn import_vault(state: State<'_, AppState>, password: String) -> Result<St
         .map_err(|e| e.to_string())??;
     *state.picked_vault.lock().unwrap_or_else(|p| p.into_inner()) = None;
     let name = v.username.clone();
-    adopt(&state, v);
+    adopt(&app, &state, v);
     Ok(name)
 }
 
@@ -578,6 +604,221 @@ async fn dev_status(state: State<'_, AppState>) -> Result<DevStatus, String> {
     .map_err(|e| e.to_string())
 }
 
+// ------------------------------------------------------------ memorandum
+
+/// After an unlock: index what is stale, and pull when auto-sync is on.
+fn after_open(app: &AppHandle, state: &AppState) {
+    semantic::spawn_reindex(app.clone());
+    auto_sync(app, state);
+}
+
+/// After every local mutation: re-index, and push when auto-sync is on.
+fn after_change(app: &AppHandle, state: &AppState) {
+    semantic::spawn_reindex(app.clone());
+    auto_sync(app, state);
+}
+
+#[tauri::command]
+fn memo_thread(state: State<'_, AppState>) -> Result<Vec<memo::MemoView>, String> {
+    state.touch();
+    let guard = state.vault();
+    Ok(memo::thread(guard.as_ref().ok_or(err::LOCKED)?))
+}
+
+/// Sends a text and/or a picture staged by `pick_image`. Returns the new id.
+#[tauri::command]
+fn memo_send(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    text: String,
+    image_token: Option<String>,
+    caption: Option<String>,
+) -> Result<String, String> {
+    let text = Zeroizing::new(text);
+    let staged = match image_token {
+        Some(tok) => Some(state.staged.lock().unwrap_or_else(|p| p.into_inner()).remove(&tok).ok_or(err::NOT_FOUND)?),
+        None => None,
+    };
+    let image = staged.as_ref().map(|s| (s.b64.as_str().to_string(), s.mime, s.bytes));
+    let msg = memo::compose(&text, image, caption).ok_or(err::NOTHING)?;
+    let id = with_vault_mut(&state, |v| memo::send(v, msg))?;
+    after_change(&app, &state);
+    Ok(id)
+}
+
+#[tauri::command]
+async fn memo_image(state: State<'_, AppState>, id: String) -> Result<Option<String>, String> {
+    let guard = state.vault();
+    Ok(memo::image_url(guard.as_ref().ok_or(err::LOCKED)?, &id))
+}
+
+/// Copies one message (words, else caption, else `image_note`), timed wipe.
+#[tauri::command]
+fn memo_copy(state: State<'_, AppState>, id: String, image_note: String) -> Result<(), String> {
+    state.touch();
+    let payload = {
+        let guard = state.vault();
+        memo::copy_payload(guard.as_ref().ok_or(err::LOCKED)?, &id, &image_note).ok_or(err::NOTHING)?
+    };
+    state.clip.copy(payload).map_err(|_| err::NO_CLIPBOARD.to_string())
+}
+
+#[tauri::command]
+fn memo_delete(app: AppHandle, state: State<'_, AppState>, id: String) -> Result<(), String> {
+    with_vault_mut(&state, |v| memo::delete(v, &id))?;
+    after_change(&app, &state);
+    Ok(())
+}
+
+/// Literal search over the thread (the default search).
+#[tauri::command]
+fn memo_search(state: State<'_, AppState>, query: String) -> Result<Vec<semantic::Hit>, String> {
+    let query = Zeroizing::new(query);
+    let guard = state.vault();
+    Ok(semantic::memo_literal(guard.as_ref().ok_or(err::LOCKED)?, &query))
+}
+
+// ------------------------------------------------------------ semantic search
+
+#[tauri::command]
+async fn rag_status(state: State<'_, AppState>) -> Result<semantic::RagView, String> {
+    Ok(semantic::status(&state))
+}
+
+#[tauri::command]
+fn rag_download(state: State<'_, AppState>) -> semantic::RagView {
+    state.semantic.start_download();
+    semantic::status(&state)
+}
+
+#[tauri::command]
+fn rag_cancel(state: State<'_, AppState>) -> semantic::RagView {
+    state.semantic.cancel_download();
+    semantic::status(&state)
+}
+
+/// Re-runs an index pass (after an index switch was turned on).
+#[tauri::command]
+fn rag_reindex(app: AppHandle) {
+    semantic::spawn_reindex(app);
+}
+
+/// `scope`: "items" | "memo". Runs on a worker (a cold model takes seconds).
+#[tauri::command]
+async fn semantic_search(app: AppHandle, query: String, scope: String) -> Result<Vec<semantic::Hit>, String> {
+    let query = Zeroizing::new(query);
+    let scope = if scope == "memo" { datashield_core::rag::IndexScope::Memo } else { datashield_core::rag::IndexScope::Items };
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        state.touch();
+        semantic::search(&state, scope, &query)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+// ------------------------------------------------------------ ssh sync
+
+#[tauri::command]
+fn sync_get(state: State<'_, AppState>, name: String) -> Result<Option<syncing::SyncInfo>, String> {
+    Ok(syncing::load(state.dir()?, &name))
+}
+
+#[tauri::command]
+fn sync_set(state: State<'_, AppState>, name: String, form: syncing::SyncForm) -> Result<syncing::SyncInfo, String> {
+    syncing::save(state.dir()?, &name, form)
+}
+
+#[tauri::command]
+fn sync_remove(state: State<'_, AppState>, name: String) -> Result<(), String> {
+    syncing::remove(state.dir()?, &name)
+}
+
+/// One sync round for the OPEN vault, exactly the TUI's: snapshot the key and
+/// counters, run ssh/sftp on a worker, persist the baseline, adopt a pull.
+fn run_sync(app: &AppHandle) -> Result<syncing::SyncReport, String> {
+    use std::sync::atomic::Ordering;
+    let state = app.state::<AppState>();
+    let dir = state.dir()?.clone();
+    let (cfg, key, path, name, local, fp) = {
+        let guard = state.vault();
+        let v = guard.as_ref().ok_or(err::LOCKED)?;
+        let cfg = datashield_core::sync::SyncConfig::load(&dir, &v.username).ok_or("sync_unconfigured")?;
+        (cfg, v.key_material(), v.path.clone(), v.username.clone(), v.content.sync_counter(), v.content.content_fingerprint())
+    };
+    if state.syncing.swap(true, Ordering::SeqCst) {
+        return Err("sync_busy".into());
+    }
+    let result = datashield_core::sync::run_open_vault_sync(&cfg, &key, &path, &name, local, &fp, &dir);
+    drop(key);
+    let last = syncing::settle(&dir, &name, &result);
+    let mut pulled = false;
+    if let Some(content) = result.pulled_content {
+        let mut guard = state.vault();
+        if let Some(v) = guard.as_mut().filter(|v| v.username == name) {
+            v.content = content;
+            pulled = true;
+        }
+    }
+    state.syncing.store(false, Ordering::SeqCst);
+    if pulled {
+        record_count(&state);
+        semantic::spawn_reindex(app.clone());
+    }
+    Ok(syncing::report(&result.outcome, last))
+}
+
+#[tauri::command]
+async fn sync_now(app: AppHandle) -> Result<syncing::SyncReport, String> {
+    tauri::async_runtime::spawn_blocking(move || run_sync(&app)).await.map_err(|e| e.to_string())?
+}
+
+/// Emitted with a [`syncing::SyncReport`] when an automatic round ends.
+const EVT_SYNCED: &str = "vault-synced";
+
+/// The TUI's auto-sync: when this vault opted in, a round runs in the
+/// background after unlock and after every change.
+fn auto_sync(app: &AppHandle, state: &AppState) {
+    let auto = match (state.dir(), state.vault().as_ref()) {
+        (Ok(dir), Some(v)) => datashield_core::sync::SyncConfig::load(dir, &v.username).is_some_and(|c| c.auto),
+        _ => false,
+    };
+    if !auto {
+        return;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        if let Ok(report) = run_sync(&app) {
+            let _ = app.emit(EVT_SYNCED, report);
+        }
+    });
+}
+
+// ------------------------------------------------------------ browser extension
+
+/// The pairing token, SHOWN on an explicit click (the extension's popup needs
+/// it typed or pasted). Copy goes through `copy_token` (timed wipe).
+#[tauri::command]
+fn reveal_login_token(state: State<'_, AppState>) -> Result<String, String> {
+    prefs::login_token(&prefs::settings_path(state.dir()?)).ok_or_else(|| err::NOTHING.to_string())
+}
+
+#[tauri::command]
+async fn browser_info(state: State<'_, AppState>) -> Result<pairing::BrowserInfo, String> {
+    let base = prefs::base_dir(state.dir()?);
+    tauri::async_runtime::spawn_blocking(move || pairing::detect(&base)).await.map_err(|e| e.to_string())
+}
+
+/// Opens the store page `ui.toml` names for the default browser (read here:
+/// the webview cannot ask us to open anything else).
+#[tauri::command]
+async fn open_store(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    let base = prefs::base_dir(state.dir()?);
+    let info = tauri::async_runtime::spawn_blocking(move || pairing::detect(&base)).await.map_err(|e| e.to_string())?;
+    let url = info.store_url.ok_or(err::NOT_FOUND)?;
+    app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
+}
+
 /// The user confirmed closing the window (confirm-on-exit).
 #[tauri::command]
 fn quit_app(app: AppHandle, state: State<'_, AppState>) {
@@ -608,6 +849,7 @@ pub fn run() {
     let vaults_dir = paths::vaults_dir();
     let favicons = vaults_dir.as_ref().ok().map(|d| Arc::new(favicon::Favicons::new(d)));
     let idle = vaults_dir.as_ref().map(|d| prefs::autolock_secs(&prefs::settings_path(d))).unwrap_or(Some(IDLE_LOCK_DEFAULT));
+    let models = vaults_dir.as_ref().map(|d| prefs::models_dir(d)).unwrap_or_else(|_| PathBuf::from("models"));
     let state = AppState {
         idle_lock: std::sync::atomic::AtomicU64::new(idle.unwrap_or(0)),
         quit_ok: std::sync::atomic::AtomicBool::new(false),
@@ -618,6 +860,8 @@ pub fn run() {
         last_activity: Mutex::new(Instant::now()),
         staged: Mutex::new(Default::default()),
         picked_vault: Mutex::new(None),
+        semantic: semantic::Semantic::new(models),
+        syncing: std::sync::atomic::AtomicBool::new(false),
     };
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
@@ -639,6 +883,7 @@ pub fn run() {
         })
         .setup(|app| {
             spawn_idle_watch(app.handle().clone());
+            semantic::spawn_poller(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -675,6 +920,24 @@ pub fn run() {
             change_password,
             pick_vault_file,
             import_vault,
+            memo_thread,
+            memo_send,
+            memo_image,
+            memo_copy,
+            memo_delete,
+            memo_search,
+            rag_status,
+            rag_download,
+            rag_cancel,
+            rag_reindex,
+            semantic_search,
+            sync_get,
+            sync_set,
+            sync_remove,
+            sync_now,
+            reveal_login_token,
+            browser_info,
+            open_store,
         ])
         .build(tauri::generate_context!())
         .expect("error while building DataShield")

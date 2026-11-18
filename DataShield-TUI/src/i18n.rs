@@ -2139,22 +2139,9 @@ fn month_name(lang: Lang, month: usize) -> Option<&'static str> {
 /// Localized display name for a built-in category id (falls back to the id with
 /// `_`→spaces for custom or unknown ids).
 fn category_name(lang: Lang, id: &str) -> String {
-    let pair = match id {
-        "email" => ("Email", "Email"),
-        "account" => ("Account", "Account"),
-        "login" => ("Password", "Password"),
-        "credit_card" => ("Credit card", "Carta di credito"),
-        "api_key" => ("API key", "Chiave API"),
-        "note" => ("Secure note", "Nota sicura"),
-        "ssh_key" => ("SSH key", "Chiave SSH"),
-        "wifi" => ("Wi-Fi", "Wi-Fi"),
-        "identity" => ("Identity", "Identità"),
-        other => return other.replace('_', " "),
-    };
-    match lang {
-        Lang::En => pair.0.to_string(),
-        Lang::It => pair.1.to_string(),
-    }
+    // shared with the GUI: the item index embeds this name, so both
+    // front-ends must spell it identically for the fingerprints to agree
+    datashield_core::rag::category_name(lang == Lang::It, id)
 }
 
 /// Localized label for a built-in field key (falls back to the key with

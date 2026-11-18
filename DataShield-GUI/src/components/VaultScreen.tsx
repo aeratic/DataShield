@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, type CategoryInfo, type DevStatus, type ItemSummary, type Overview } from "../api";
+import { api, type CategoryInfo, type DevStatus, type Hit, type ItemSummary, type Overview, type SyncReport } from "../api";
 import { usePrefs } from "../prefs";
 import { SettingsPage } from "./Settings";
 import { TechPanel } from "./ModeToggle";
@@ -10,6 +10,9 @@ import { CategoryForm, CategoryMenu } from "./Categories";
 import { CategoryIcon, IconGear, IconGrid, IconLock, IconMemo, IconPlus, IconSearch, IconStar } from "./Icons";
 import { Tile, initial, vaultColor } from "./Tile";
 import { Mark } from "./Mark";
+import { MemoPane } from "./Memo";
+import { RagGate, RagStatusLine, useRag } from "./Semantic";
+import { syncReportText } from "./Settings";
 
 type View = { kind: "all" } | { kind: "fav" } | { kind: "memo" } | { kind: "cat"; id: string };
 
@@ -30,6 +33,39 @@ export function VaultScreen({ onLock, notify }: { onLock: () => void; notify: (m
   const [rev, setRev] = useState(0);
   const [addingCat, setAddingCat] = useState(false);
   const saveRef = useRef<(() => Promise<boolean>) | null>(null);
+  const [rag, setRag] = useRag();
+  const [hits, setHits] = useState<Hit[] | null>(null);
+  const [searching, setSearching] = useState(false);
+
+  // an automatic sync round (auto-sync on) reports here
+  useEffect(() => {
+    const off = api.onSynced((r: SyncReport) => {
+      notify(syncReportText(r));
+      if (r.kind === "pulled") reload();
+    });
+    return () => { off.then((f) => f()); };
+  }, [notify]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // "By meaning": a semantic search over the items once the model and the
+  // items index are there; literal filtering stays the default
+  const ragReady = !!rag?.present && !!prefs?.settings.ragItems;
+  useEffect(() => {
+    const q = query.trim();
+    if (!byMeaning || !ragReady || !q) {
+      setHits(null);
+      return;
+    }
+    let live = true;
+    setSearching(true);
+    const h = setTimeout(() => {
+      api.semanticSearch(q, "items").then((r) => live && setHits(r), (e) => live && (notify(errorText(e)), setHits([])))
+        .finally(() => live && setSearching(false));
+    }, 380);
+    return () => {
+      live = false;
+      clearTimeout(h);
+    };
+  }, [byMeaning, ragReady, query, notify, data]);
 
   const reload = useCallback(() => {
     api.overview().then(setData, (e) => notify(errorText(e)));
@@ -72,14 +108,14 @@ export function VaultScreen({ onLock, notify }: { onLock: () => void; notify: (m
     if (view.kind === "fav") items = items.filter((i) => i.favorite);
     else if (view.kind === "cat") items = items.filter((i) => i.category === view.id);
     else if (view.kind === "memo") items = [];
-    const q = query.trim().toLowerCase();
+    const q = byMeaning ? "" : query.trim().toLowerCase();
     if (q) {
       items = items.filter((i) => [i.label, i.subtitle, i.website].some((s) => s?.toLowerCase().includes(q)));
     }
     // displayed order: favorites first in the unfiltered All items view
-    if (view.kind === "all" && !q) items = [...items.filter((i) => i.favorite), ...items.filter((i) => !i.favorite)];
+    if (view.kind === "all" && !query.trim()) items = [...items.filter((i) => i.favorite), ...items.filter((i) => !i.favorite)];
     return items;
-  }, [data, view, query]);
+  }, [data, view, query, byMeaning]);
 
   // keep a valid selection: the first visible item when the current one is filtered out
   useEffect(() => {
@@ -146,6 +182,22 @@ export function VaultScreen({ onLock, notify }: { onLock: () => void; notify: (m
     );
   };
 
+  // a semantic hit: the item's row with the passage that matched (and, in
+  // developer mode, the cosine score)
+  const hitEl = (h: Hit) => {
+    const i = data.items.find((x) => x.id === h.id)!;
+    return (
+      <button key={h.id} className={`r hit${i.id === selected && !creating ? " sel" : ""}`} onClick={() => pick(i.id)}>
+        <Tile label={i.label} itemId={i.id} hasSite={!!i.website} />
+        <div className="t">
+          <b>{i.label}</b>
+          <span className="sub snip">{h.snippet.split("\n").join(" · ")}</span>
+        </div>
+        {dev && h.score !== null && <span className="rmeta">{t.rag.score} {h.score.toFixed(3)}</span>}
+      </button>
+    );
+  };
+
   return (
     <>
       <div className="drag" data-tauri-drag-region />
@@ -186,6 +238,7 @@ export function VaultScreen({ onLock, notify }: { onLock: () => void; notify: (m
               </button>
             ))}
           </nav>
+          <RagStatusLine rag={rag} />
           <div className="lockhint">{lockHint(prefs?.settings.autolock)}</div>
           {dev && status && (
             <TechPanel className="stech" rows={[
@@ -202,7 +255,11 @@ export function VaultScreen({ onLock, notify }: { onLock: () => void; notify: (m
 
         {settingsOpen ? (
           <main className="detail wide">
-            <SettingsPage notify={notify} onBack={() => setSettingsOpen(false)} />
+            <SettingsPage notify={notify} vault={data.name} onBack={() => setSettingsOpen(false)} />
+          </main>
+        ) : view.kind === "memo" ? (
+          <main className="detail wide memo-main">
+            <MemoPane notify={notify} rag={rag} setRag={setRag} />
           </main>
         ) : (<>
         <section className="list">
@@ -220,14 +277,17 @@ export function VaultScreen({ onLock, notify }: { onLock: () => void; notify: (m
                 {t.list.byMeaning}<span className="sw" />
               </button>
             </label>
+            {byMeaning && <RagGate rag={rag} setRag={setRag} scope="items" notify={notify} />}
             <div className="lrow">
-              <h2>{title}<small>{view.kind === "memo" ? "" : visible.length}</small></h2>
+              <h2>{title}<small>{hits ? hits.length : visible.length}</small></h2>
               <button className="new" onClick={() => guard(() => { setSettingsOpen(false); setCreating("choose"); })}><IconPlus />{t.list.newItem}</button>
             </div>
           </div>
           <div className="rows">
-            {view.kind === "memo" ? (
-              <div className="list-empty">{t.list.memoSoon}</div>
+            {hits !== null || (searching && byMeaning && query.trim()) ? (
+              searching && !hits ? <div className="list-empty">{t.rag.searching}</div>
+              : hits && hits.length === 0 ? <div className="list-empty">{t.rag.noHits}</div>
+              : (hits ?? []).filter((h) => data.items.some((i) => i.id === h.id)).map((h) => hitEl(h))
             ) : visible.length === 0 ? (
               <div className="list-empty">{query.trim() ? t.list.noMatch : t.list.empty}</div>
             ) : grouped && favs.length > 0 ? (

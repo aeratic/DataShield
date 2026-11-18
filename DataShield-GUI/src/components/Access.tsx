@@ -1,10 +1,11 @@
 import { Wave } from "./Wave";
+import { Lightning } from "./Lightning";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { animate, useReducedMotionConfig, type Transition } from "motion/react";
 import * as m from "motion/react-m";
 import { api, type VaultCard } from "../api";
 import { glide, morph, reduced, shake, drift } from "../motion";
-import { bytes, errorText, openedText, stamp, t } from "../strings";
+import { bytes, errorText, openedText, shortWhen, stamp, t } from "../strings";
 import { usePrefs } from "../prefs";
 import { ModeToggle, TechPanel } from "./ModeToggle";
 import { initial, vaultColor } from "./Tile";
@@ -174,21 +175,15 @@ export function Access({ onUnlocked }: { onUnlocked: (name: string) => void }) {
     <div className={`access${focus || sheet ? " focus" : ""}${sheet ? " sheeted" : ""}${leaving ? " leaving" : ""}`}>
       <div className="drag" data-tauri-drag-region />
       <Wave className="wave" />
+      <Lightning className="bolts" />
       <div className="vignette" />
-      <div className="brand">
-        <Mark size={24} />
-        <div>
-          <b>{t.appName}</b>
-          <small>by Aeratic</small>
-        </div>
+      <div className="brand" aria-label={t.appName}>
+        <Mark size={30} />
+        <small className="byline">by AERATIC</small>
       </div>
       <ModeToggle className="amode" />
 
-      <div className="ahead">
-        <div className="akey">{t.access.key}</div>
-        <h1>{t.access.title}</h1>
-        <p>{vaults && list.length === 0 ? loadError ?? t.access.noVaults : t.access.lead}</p>
-      </div>
+      {vaults && list.length === 0 && <p className="anote">{loadError ?? t.access.noVaults}</p>}
 
       {list.map((v, i) => {
         const chosen = sel === i;
@@ -219,6 +214,11 @@ export function Access({ onUnlocked }: { onUnlocked: (name: string) => void }) {
                 <span>{v.items !== null ? t.access.items(v.items) : ""}</span>
                 <span>{openedText(v.lastOpened)}</span>
               </div>
+              {v.sync && (
+                <div className="vmeta vsync">
+                  <span className="syncd"><i />{v.lastSynced ? t.sync.synced(shortWhen(v.lastSynced)) : t.sync.never}</span>
+                </div>
+              )}
               {dev && v.tech && (
                 <TechPanel className="vtech" rows={[
                   [t.tech.cipher, v.tech.algorithm],

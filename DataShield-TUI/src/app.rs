@@ -14,6 +14,8 @@ use crate::content_ext::VaultContentExt;
 use crate::chrome::Chrome;
 use crate::crypto::{Algorithm, KdfSpec};
 use crate::i18n::{self, Key, Lang};
+use crate::memo::MemoImageImport;
+use crate::rag::RagFaultText;
 use crate::paths::AppPaths;
 use crate::registry::{Action, CommandDef, Registry};
 use crate::settings::{Background, Blur, Settings};

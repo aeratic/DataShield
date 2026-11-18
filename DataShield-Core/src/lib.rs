@@ -3,9 +3,12 @@
 //! and writes vaults through this crate and nothing else, so there is exactly
 //! one implementation of the storage standard (`docs/STORAGE-STANDARD.md`).
 
+pub mod browser;
 pub mod config;
 pub mod crypto;
+pub mod memo;
 pub mod model;
+pub mod rag;
 pub mod sync;
 pub mod totp;
 pub mod vault;

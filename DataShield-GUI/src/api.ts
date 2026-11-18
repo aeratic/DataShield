@@ -41,7 +41,32 @@ export type ItemDetail = {
 export type VaultTech = {
   algorithm: string; kdf: string; kdfParams: string; version: number; size: number; modified: number | null; path: string;
 };
-export type VaultCard = { name: string; items: number | null; lastOpened: number | null; tech: VaultTech | null };
+export type VaultCard = {
+  name: string; items: number | null; lastOpened: number | null; tech: VaultTech | null;
+  /** SSH sync configured, and the RFC 3339 of its last success */
+  sync: boolean; lastSynced: string | null;
+};
+/** One Memorandum message. A photo carries metadata only; its picture comes from memoImage. */
+export type MemoMessage = {
+  id: string; ts: string; text: string;
+  image: { mime: string; bytes: number; caption: string | null } | null;
+  indexed: boolean;
+};
+/** A search hit; `score` only for a semantic one. */
+export type Hit = { id: string; snippet: string; score: number | null };
+export type RagView = {
+  state: "absent" | "downloading" | "ready" | "indexing" | "failed";
+  present: boolean; downloadBytes: number | null; expectedBytes: number; error: string | null;
+  itemsIndexed: number; itemsTotal: number; memoIndexed: number; memoTotal: number;
+};
+/** The editable half of the TUI's sync sidecar (same fields). */
+export type SyncForm = { host: string; user: string; remoteDir: string; keyPath: string; auto: boolean };
+export type SyncInfo = { form: SyncForm; lastSynced: string | null; commands: string[] };
+export type SyncReport = {
+  kind: "pushed" | "pulled" | "up_to_date" | "diverged" | "failed";
+  message: string | null; local: number | null; remote: number | null; lastSynced: string | null;
+};
+export type BrowserInfo = { name: string | null; family: string; storeUrl: string | null };
 export type GuiPrefs = { mode: "user" | "developer"; theme: "system" | "light" | "dark"; language: "auto" | "it" | "en" };
 /** The TUI's settings.toml, as the GUI shows it (tokens never included). */
 export type Settings = {
@@ -105,6 +130,27 @@ type Api = {
   /** Native file dialog; returns the file name only. */
   pickVaultFile(): Promise<string | null>;
   importVault(password: string): Promise<string>;
+  memoThread(): Promise<MemoMessage[]>;
+  /** text and/or a picture staged by pickImage */
+  memoSend(text: string, imageToken: string | null, caption: string | null): Promise<string>;
+  memoImage(id: string): Promise<string | null>;
+  memoCopy(id: string, imageNote: string): Promise<void>;
+  memoDelete(id: string): Promise<void>;
+  memoSearch(query: string): Promise<Hit[]>;
+  ragStatus(): Promise<RagView>;
+  ragDownload(): Promise<RagView>;
+  ragCancel(): Promise<RagView>;
+  ragReindex(): Promise<void>;
+  semanticSearch(query: string, scope: "items" | "memo"): Promise<Hit[]>;
+  onRagChanged(cb: () => void): Promise<UnlistenFn>;
+  syncGet(name: string): Promise<SyncInfo | null>;
+  syncSet(name: string, form: SyncForm): Promise<SyncInfo>;
+  syncRemove(name: string): Promise<void>;
+  syncNow(): Promise<SyncReport>;
+  onSynced(cb: (r: SyncReport) => void): Promise<UnlistenFn>;
+  revealLoginToken(): Promise<string>;
+  browserInfo(): Promise<BrowserInfo>;
+  openStore(): Promise<void>;
 };
 
 const tauriApi: Api = {
@@ -143,6 +189,26 @@ const tauriApi: Api = {
   changePassword: (current, next, confirm) => invoke("change_password", { current, new: next, confirm }),
   pickVaultFile: () => invoke("pick_vault_file"),
   importVault: (password) => invoke("import_vault", { password }),
+  memoThread: () => invoke("memo_thread"),
+  memoSend: (text, imageToken, caption) => invoke("memo_send", { text, imageToken, caption }),
+  memoImage: (id) => invoke("memo_image", { id }),
+  memoCopy: (id, imageNote) => invoke("memo_copy", { id, imageNote }),
+  memoDelete: (id) => invoke("memo_delete", { id }),
+  memoSearch: (query) => invoke("memo_search", { query }),
+  ragStatus: () => invoke("rag_status"),
+  ragDownload: () => invoke("rag_download"),
+  ragCancel: () => invoke("rag_cancel"),
+  ragReindex: () => invoke("rag_reindex"),
+  semanticSearch: (query, scope) => invoke("semantic_search", { query, scope }),
+  onRagChanged: (cb) => listen("rag-changed", cb),
+  syncGet: (name) => invoke("sync_get", { name }),
+  syncSet: (name, form) => invoke("sync_set", { name, form }),
+  syncRemove: (name) => invoke("sync_remove", { name }),
+  syncNow: () => invoke("sync_now"),
+  onSynced: (cb) => listen<SyncReport>("vault-synced", (e) => cb(e.payload)),
+  revealLoginToken: () => invoke("reveal_login_token"),
+  browserInfo: () => invoke("browser_info"),
+  openStore: () => invoke("open_store"),
 };
 
 const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;

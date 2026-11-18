@@ -11,7 +11,7 @@ name = "datashield-tui"
 path = "src/main.rs"
 
 [dependencies]
-datashield-core = { path = "../DataShield-Core" }
+datashield-core = { path = "../DataShield-Core", features = ["rag"] }
 # TUI
 ratatui = "0.29"
 # shared core needs these (copied from the CLI):
@@ -63,16 +63,7 @@ totp-rs = "5"
 # falls back to X11 otherwise (and also when the compositor lacks the protocol),
 # so this ADDS a backend rather than swapping one out.
 arboard = { version = "3", features = ["wayland-data-control"] }
-# local semantic search: multilingual-e5-small run ON DEVICE through ONNX
-# Runtime (fastembed wraps `ort`). Default features are off on purpose:
-# `image-models` would pull a second `image` tree we don't use, and rustls
-# keeps the TLS pure-Rust (no OpenSSL headers to find at build time). The model
-# itself is downloaded once, on the user's word, into the app data directory —
-# after that nothing here talks to the network.
-fastembed = { version = "6", default-features = false, features = [
-    "ort-download-binaries-rustls-tls",
-    "hf-hub-rustls-tls",
-] }
+# local semantic search lives in datashield-core (feature `rag`, on above).
 # the localhost agent API (see `src/api.rs`). tiny_http is a BLOCKING server on
 # its own std threads, which is the only shape that fits a crate with no async
 # runtime — the whole app is detached threads + mpsc drained from the tick.

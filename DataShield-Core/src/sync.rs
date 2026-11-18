@@ -97,6 +97,19 @@ impl SyncConfig {
         format!("{}/{hex}.vault", self.remote_dir.trim_end_matches('/'))
     }
 
+    /// The two system commands one sync round runs, as a shell would print
+    /// them (for a developer panel): the reachability probe and the batched
+    /// sftp session that gets / puts this vault's blob.
+    pub fn command_preview(&self, username: &str) -> Vec<String> {
+        let mut base: Vec<String> = SSH_OPTS.iter().map(|s| s.to_string()).collect();
+        base.extend(self.key_args());
+        let opts = base.join(" ");
+        vec![
+            format!("ssh {opts} {} true", self.target()),
+            format!("sftp {opts} -b - {}   # get/put {}", self.target(), self.remote_blob(username)),
+        ]
+    }
+
     /// The `-i <key>` args, if an explicit key was set.
     fn key_args(&self) -> Vec<String> {
         if self.key_path.trim().is_empty() {

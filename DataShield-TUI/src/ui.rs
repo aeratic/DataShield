@@ -8381,7 +8381,7 @@ mod tests {
     #[test]
     fn a_memo_message_lands_in_the_vault_file_through_the_full_mutation_path() {
         use base64::{engine::general_purpose::STANDARD as B64, Engine};
-        use crate::memo::{MemoImage, MemoMessage};
+        use crate::memo::{MemoImage, MemoImageImport, MemoMessage};
         let (mut app, dir) = app_with(&["bruno"]);
         open_first_vault(&mut app);
         let (counter, fingerprint) = {

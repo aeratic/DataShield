@@ -21,45 +21,7 @@ impl Palette {
     }
 }
 
-/// A fuzzy subsequence score: `Some(score)` when every char of `needle` occurs
-/// in order in `haystack` (case-insensitive), higher = better. Word-start and
-/// contiguous-run matches score more, so `re` ranks `rerollEnc` above a command
-/// that merely contains `r…e`. `None` when `needle` isn't a subsequence.
-pub fn fuzzy_score(haystack: &str, needle: &str) -> Option<i32> {
-    if needle.is_empty() {
-        return Some(0);
-    }
-    let h: Vec<char> = haystack.to_ascii_lowercase().chars().collect();
-    let n: Vec<char> = needle.to_ascii_lowercase().chars().collect();
-    let mut hi = 0usize;
-    let mut score = 0i32;
-    let mut streak = 0i32;
-    let mut prev: Option<usize> = None;
-    for &nc in &n {
-        let mut found = None;
-        while hi < h.len() {
-            if h[hi] == nc {
-                found = Some(hi);
-                break;
-            }
-            hi += 1;
-        }
-        let pos = found?;
-        if pos == 0 || !h[pos - 1].is_ascii_alphanumeric() {
-            score += 8; // start of a word
-        }
-        if prev == Some(pos.wrapping_sub(1)) {
-            streak += 1;
-            score += 4 + streak; // contiguous run
-        } else {
-            streak = 0;
-        }
-        score += 1;
-        prev = Some(pos);
-        hi = pos + 1;
-    }
-    Some(score)
-}
+pub use datashield_core::rag::fuzzy_score;
 
 /// The best score of `query` against a command's name, aliases and localized
 /// description — name/alias matches weigh most so typing a command's name wins.

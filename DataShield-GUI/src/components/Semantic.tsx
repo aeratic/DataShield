@@ -1,0 +1,108 @@
+import { useEffect, useState } from "react";
+import { api, type RagView } from "../api";
+import { usePrefs } from "../prefs";
+import { errorText, t } from "../strings";
+
+/** The shared model's status, refreshed on Rust events and while busy. */
+export function useRag(): [RagView | null, (v: RagView) => void] {
+  const [rag, setRag] = useState<RagView | null>(null);
+  useEffect(() => {
+    let live = true;
+    const pull = () => api.ragStatus().then((r) => live && setRag(r), () => {});
+    pull();
+    const off = api.onRagChanged(pull);
+    return () => {
+      live = false;
+      off.then((f) => f());
+    };
+  }, []);
+  // a download or an index pass changes the numbers every second or so
+  const busy = rag?.state === "downloading" || rag?.state === "indexing";
+  useEffect(() => {
+    const h = setInterval(() => api.ragStatus().then(setRag, () => {}), busy ? 700 : 4000);
+    return () => clearInterval(h);
+  }, [busy]);
+  return [rag, setRag];
+}
+
+const MB = (b: number) => Math.round(b / 1_000_000);
+
+/**
+ * What "By meaning" needs before it can answer: the model (download offer,
+ * progress, cancel) and the index switch for this scope. Renders nothing
+ * when the search can run.
+ */
+export function RagGate({ rag, setRag, scope, notify }: {
+  rag: RagView | null; setRag: (v: RagView) => void; scope: "items" | "memo"; notify: (m: string) => void;
+}) {
+  const { prefs, setSetting } = usePrefs();
+  if (!rag || !prefs) return null;
+  const on = scope === "items" ? prefs.settings.ragItems : prefs.settings.ragMemo;
+  if (rag.state === "downloading") {
+    const pct = rag.downloadBytes === null ? null : Math.min(99, Math.floor((rag.downloadBytes * 100) / rag.expectedBytes));
+    return (
+      <div className="ragp">
+        <b>{t.rag.downloading}</b>
+        <div className="ragbar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct ?? undefined}>
+          <i className={pct === null ? "indet" : ""} style={pct === null ? undefined : { width: `${pct}%` }} />
+        </div>
+        <div className="ragrow">
+          <span className="ragmeta">{rag.downloadBytes === null ? t.rag.starting : t.rag.progress(MB(rag.downloadBytes), MB(rag.expectedBytes))}</span>
+          <button className="pill" onClick={() => api.ragCancel().then(setRag, (e) => notify(errorText(e)))}>{t.rag.cancel}</button>
+        </div>
+      </div>
+    );
+  }
+  if (!rag.present) {
+    const failed = rag.state === "failed";
+    return (
+      <div className="ragp">
+        <b>{failed ? t.rag.failed : t.rag.panelTitle}</b>
+        <span>{t.rag.panelLead(MB(rag.expectedBytes))}</span>
+        {failed && rag.error && <code className="ragerr">{rag.error}</code>}
+        <div className="ragrow">
+          <span />
+          <button className="pill solid" onClick={async () => {
+            // downloading IS the opt-in: switch this scope's index on with it
+            if (!on) await setSetting(scope === "items" ? "rag_items" : "rag_memo", true).catch(() => {});
+            api.ragDownload().then(setRag, (e) => notify(errorText(e)));
+          }}>{failed ? t.rag.retry : t.rag.download}</button>
+        </div>
+      </div>
+    );
+  }
+  if (!on) {
+    return (
+      <div className="ragp">
+        <span>{scope === "items" ? t.rag.needIndex : t.rag.needMemoIndex}</span>
+        <div className="ragrow">
+          <span />
+          <button className="pill solid" onClick={() => setSetting(scope === "items" ? "rag_items" : "rag_memo", true)
+            .then(() => api.ragReindex(), () => notify(t.settings.saveFailed))}>{t.rag.enableNow}</button>
+        </div>
+      </div>
+    );
+  }
+  return null;
+}
+
+/** The quiet sidebar line (developer mode adds the index counts). */
+export function RagStatusLine({ rag }: { rag: RagView | null }) {
+  const { prefs, dev } = usePrefs();
+  if (!rag || !prefs) return null;
+  const wanted = prefs.settings.ragItems || prefs.settings.ragMemo;
+  if (!wanted && rag.state !== "downloading") return null;
+  if (!rag.present && rag.state === "absent") return null;
+  const text =
+    rag.state === "downloading" ? t.rag.statusDownloading(rag.downloadBytes ? Math.min(99, Math.floor((rag.downloadBytes * 100) / rag.expectedBytes)) : 0)
+    : rag.state === "indexing" ? t.rag.statusIndexing
+    : rag.state === "failed" ? t.rag.statusFailed
+    : t.rag.statusReady;
+  return (
+    <div className={`ragline ${rag.state}`} title={rag.error ?? undefined}>
+      <i />
+      <span>{text}</span>
+      {dev && rag.present && <code>{t.rag.counts(rag.itemsIndexed, rag.itemsTotal, rag.memoIndexed, rag.memoTotal)}</code>}
+    </div>
+  );
+}
