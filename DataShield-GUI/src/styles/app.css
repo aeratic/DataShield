@@ -612,10 +612,10 @@ body { font: var(--t-body); }
 .pwform .sheet-btns { justify-content: flex-start; }
 
 /* ---------- access v3: quiet brand, glass cards, superellipse corners ---------- */
-* { corner-shape: squircle; }
+.vbody, .vmono, .afield, .tile, .card, .vcard .btn, .seg, .toast, .lightbox img, .pic, .ed-gen, .menu, .btn, .row, .chip, input, select, textarea, button { corner-shape: squircle; }
 .brand { top: 30px; left: 30px; gap: 12px; align-items: center; }
 .brand .mark { width: 30px; height: 30px; }
-.brand .byline { display: block; margin: 0; font: 600 11px/1 var(--sans); letter-spacing: .22em; text-transform: uppercase; color: var(--fg-2); animation: blink 1s steps(1) infinite; }
+.brand .byline { display: block; margin: 0; font: 600 11px/1 var(--sans); letter-spacing: .22em; text-transform: uppercase; color: var(--fg-2); }
 @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
 .anote { position: absolute; left: 0; right: 0; top: 40%; text-align: center; font: var(--t-body); color: var(--fg-2); }
 .vcard { top: 50%; }
@@ -624,11 +624,6 @@ body { font: var(--t-body); }
 .vcard.sel .vbody { background: color-mix(in srgb, var(--bg-surface) 90%, transparent); }
 .vmono, .vcard.sel .vmono { border-radius: 16px; }
 .afield { border-radius: 18px; }
-@supports not (corner-shape: squircle) {
-  .vbody { -webkit-mask-box-image: url("/squircle.svg") 56 fill / 56px; mask-border: url("/squircle.svg") 56 fill / 56px; box-shadow: none; }
-  .vcard { filter: drop-shadow(0 10px 24px rgba(40, 24, 16, .14)); }
-  .vcard:hover { filter: drop-shadow(0 16px 32px rgba(40, 24, 16, .2)); }
-}
 @media (prefers-reduced-motion: reduce) { .brand .byline { animation: none; } }
 :root[data-reduce-motion="1"] .brand .byline { animation: none; }
 .access .bolts { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; pointer-events: none; opacity: .9; transition: opacity .6s var(--ease); }
@@ -711,3 +706,19 @@ body { font: var(--t-body); }
 .syncd { display: inline-flex; align-items: center; gap: 6px; }
 .syncd i { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
 .st-row.wide:has(.pair) { flex-wrap: wrap; } .st-row.wide:has(.pair) .st-ctl { flex-basis: 100%; }
+
+/* ---------- access v4 ---------- */
+.akey-top { position: absolute; left: 0; right: 0; top: 52px; text-align: center; z-index: 4; color: var(--accent); font: var(--t-label); letter-spacing: .22em; text-transform: uppercase; transition: opacity .3s var(--ease); }
+.access.focus .akey-top, .access.leaving .akey-top { opacity: 0; }
+.vwhere { position: absolute; right: 18px; top: 18px; width: 28px; height: 28px; display: grid; place-items: center; color: var(--fg-3); }
+.vwhere svg { width: 18px; height: 18px; }
+.pix { display: none; }
+/* the vault card keeps one shape in every state; only its height moves, and it moves smoothly */
+.vbody, .vcard.sel .vbody, .vcard:hover .vbody { border-radius: 30px; }
+.vtechwrap { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .45s var(--ease); }
+.vtechwrap > div { overflow: hidden; min-height: 0; }
+.vtechwrap.on { grid-template-rows: 1fr; }
+.vcard.sel .vtech { display: block; }
+.vtech { margin-top: 12px; }
+.vtechwrap:not(.on) .vtech { opacity: 0; transition: opacity .2s var(--ease); }
+.vtechwrap.on .vtech { opacity: 1; transition: opacity .3s var(--ease) .15s; }

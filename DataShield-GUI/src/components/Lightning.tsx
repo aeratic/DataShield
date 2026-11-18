@@ -8,7 +8,7 @@ import { useEffect, useRef } from "react";
 type Pt = { x: number; y: number };
 type Bolt = { main: Pt[]; branches: Pt[][] };
 
-const SCALE = 2; // canvas pixels are this many screen pixels
+const SCALE = 5; // canvas pixels are this many screen pixels
 
 function jag(a: Pt, b: Pt, roughness: number, depth: number): Pt[] {
   if (depth === 0) return [a, b];
@@ -28,14 +28,14 @@ function makeBolt(w: number, h: number): Bolt {
   const x0 = w * (0.15 + Math.random() * 0.7);
   const x1 = x0 + (Math.random() - 0.5) * w * 0.25;
   const y1 = h * (0.45 + Math.random() * 0.45);
-  const main = jag({ x: x0, y: -2 }, { x: x1, y: y1 }, 0.32, 6);
+  const main = jag({ x: x0, y: -2 }, { x: x1, y: y1 }, 0.3, 4);
   const branches: Pt[][] = [];
-  const n = 1 + Math.floor(Math.random() * 3);
+  const n = Math.random() < 0.6 ? 1 : 0;
   for (let i = 0; i < n; i++) {
     const at = main[2 + Math.floor(Math.random() * (main.length - 6))];
     const dir = Math.random() < 0.5 ? -1 : 1;
     const end = { x: at.x + dir * (10 + Math.random() * 30), y: at.y + 20 + Math.random() * 50 };
-    branches.push(jag(at, end, 0.4, 4));
+    branches.push(jag(at, end, 0.35, 2));
   }
   return { main, branches };
 }
@@ -94,7 +94,7 @@ export function Lightning({ className }: { className?: string }) {
       ctx.lineCap = "square";
       ctx.lineJoin = "miter";
       // halo
-      ctx.strokeStyle = `rgba(${halo}, ${0.22 * a})`;
+      ctx.strokeStyle = `rgba(${halo}, ${0.18 * a})`;
       ctx.lineWidth = 2;
       path(bolt.main);
       for (const b of bolt.branches) path(b);

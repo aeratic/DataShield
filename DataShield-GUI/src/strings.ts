@@ -5,6 +5,7 @@ export const en = {
   appName: "DataShield",
   locale: "en-GB",
   access: {
+    local: "Local vault, on this computer",
     key: "Your vaults",
     title: "Which one shall we open?",
     lead: "Pick a vault. Your data stays encrypted on this computer.",
@@ -462,6 +463,7 @@ export const it: Strings = {
   appName: "DataShield",
   locale: "it-IT",
   access: {
+    local: "Vault locale, su questo computer",
     key: "I tuoi vault",
     title: "Quale apriamo?",
     lead: "Scegli un vault. I dati restano cifrati su questo computer.",

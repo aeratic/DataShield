@@ -19,7 +19,6 @@ import { ImportSheet, NewVaultSheet } from "./VaultForms";
 // handed straight to `unlock`; it never sits in React state, and the field is
 // emptied as soon as the call returns.
 
-const PIX = [1, 0.3, 0.7, 0.15, 0.5, 1, 0.2, 0.6];
 const fade: Transition = { type: "spring", stiffness: 120, damping: 24 };
 
 type Target = { x: number; y: number; scale: number; opacity: number };
@@ -183,6 +182,7 @@ export function Access({ onUnlocked }: { onUnlocked: (name: string) => void }) {
       </div>
       <ModeToggle className="amode" />
 
+      <div className="akey akey-top">{t.access.key}</div>
       {vaults && list.length === 0 && <p className="anote">{loadError ?? t.access.noVaults}</p>}
 
       {list.map((v, i) => {
@@ -205,8 +205,11 @@ export function Access({ onUnlocked }: { onUnlocked: (name: string) => void }) {
             onClick={() => pick(i)}
           >
             <div className="vbody" ref={(el) => (bodies.current[i] = el)}>
-              <div className={`pix c-${color}`} aria-hidden="true">
-                {PIX.map((_, k) => <i key={k} style={{ opacity: PIX[(k + i * 3) % 8] }} />)}
+              <div className="vwhere" title={t.access.local} aria-label={t.access.local}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <rect x="3" y="4.5" width="18" height="12" rx="2.5" />
+                  <path d="M8 20h8M12 16.5V20" />
+                </svg>
               </div>
               <div className={`vmono c-${color}`}>{initial(v.name)}</div>
               <div className="vname">{v.name}</div>
@@ -219,7 +222,9 @@ export function Access({ onUnlocked }: { onUnlocked: (name: string) => void }) {
                   <span className="syncd"><i />{v.lastSynced ? t.sync.synced(shortWhen(v.lastSynced)) : t.sync.never}</span>
                 </div>
               )}
-              {dev && v.tech && (
+              <div className={`vtechwrap${dev && v.tech && !chosen ? " on" : ""}`} aria-hidden={!dev}>
+                <div>
+              {v.tech && (
                 <TechPanel className="vtech" rows={[
                   [t.tech.cipher, v.tech.algorithm],
                   [t.tech.kdf, v.tech.kdf],
@@ -230,6 +235,8 @@ export function Access({ onUnlocked }: { onUnlocked: (name: string) => void }) {
                   [t.tech.path, v.tech.path.replace(/^.*[\\/]/, "…/"), v.tech.path],
                 ]} />
               )}
+                </div>
+              </div>
               <div className="unlock">
                 <div>
                   <div className="uwrap" ref={chosen ? wrapRef : undefined}>
