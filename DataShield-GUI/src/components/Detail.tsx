@@ -1,9 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
+import * as m from "motion/react-m";
 import { createPortal } from "react-dom";
 import { api, type FieldView, type ItemDetail } from "../api";
 import { categoryChip, errorText, fieldLabel, longDate, t } from "../strings";
 import { IconEdit, IconStarFilled } from "./Icons";
+import { ease } from "../motion";
 import { Tile } from "./Tile";
+
+// detail fields rise in one after another, 20 ms apart (see .f in app.css)
+const nth = (i: number) => ({ ["--i" as string]: i }) as CSSProperties;
 
 type Notify = (msg: string) => void;
 
@@ -42,17 +47,18 @@ export function Detail({ itemId, notify }: { itemId: string; notify: Notify }) {
     }
   }
 
+  let k = 0;
   const row = (f: FieldView, solidCopy = false) =>
     f.role === "totp" && f.totpValid ? (
-      <TotpRow key={f.index} itemId={item.id} field={f} notify={notify} />
+      <TotpRow key={f.index} i={k++} itemId={item.id} field={f} notify={notify} />
     ) : (
-      <FieldRow key={f.index} itemId={item.id} field={f} revealed={revealed[f.index]} onToggle={() => toggle(f)} solidCopy={solidCopy} notify={notify} />
+      <FieldRow key={f.index} i={k++} itemId={item.id} field={f} revealed={revealed[f.index]} onToggle={() => toggle(f)} solidCopy={solidCopy} notify={notify} />
     );
 
   return (
     <div className="card">
-      <div className="head">
-        <Tile label={item.label} itemId={item.id} hasSite={item.fields.some((f) => f.role === "website")} />
+      <m.div className="head" key={item.id} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={ease}>
+        <Tile label={item.label} itemId={item.id} hasSite={item.fields.some((f) => f.role === "website")} radius={14} />
         <div style={{ minWidth: 0 }}>
           <h1>{item.label}</h1>
           <div className="meta">
@@ -68,7 +74,7 @@ export function Detail({ itemId, notify }: { itemId: string; notify: Notify }) {
         <button className="ghost-btn" disabled title={t.access.soon}>
           <IconEdit /> {t.detail.edit}
         </button>
-      </div>
+      </m.div>
 
       {main.length > 0 && (
         <div className="sec">
@@ -81,7 +87,7 @@ export function Detail({ itemId, notify }: { itemId: string; notify: Notify }) {
           <div className="sk key">{t.detail.website}</div>
           <div className="grp">
             {sites.map((f) => (
-              <div className="f" key={f.index}>
+              <div className="f" key={f.index} style={nth(k++)}>
                 <div className="v">
                   <button className="link" onClick={() => api.openWebsite(item.id, f.index).catch((e) => notify(errorText(e)))}>
                     {f.value}
@@ -105,7 +111,7 @@ export function Detail({ itemId, notify }: { itemId: string; notify: Notify }) {
             {f.secret ? (
               row(f)
             ) : (
-              <div className="f">
+              <div className="f" style={nth(k++)}>
                 <div className="v"><div className="val notes pre">{f.value}</div></div>
               </div>
             )}
@@ -148,8 +154,8 @@ function useCopy(itemId: string, index: number, notify: Notify) {
   return [done, copy] as const;
 }
 
-function FieldRow({ itemId, field, revealed, onToggle, solidCopy, notify }: {
-  itemId: string; field: FieldView; revealed?: string; onToggle: () => void; solidCopy: boolean; notify: Notify;
+function FieldRow({ i, itemId, field, revealed, onToggle, solidCopy, notify }: {
+  i: number; itemId: string; field: FieldView; revealed?: string; onToggle: () => void; solidCopy: boolean; notify: Notify;
 }) {
   const [done, copy] = useCopy(itemId, field.index, notify);
   const picture = field.kind === "image";
@@ -162,7 +168,7 @@ function FieldRow({ itemId, field, revealed, onToggle, solidCopy, notify }: {
   else body = <div className="dots" aria-label="hidden">••••••••••••</div>;
 
   return (
-    <div className="f">
+    <div className="f" style={nth(i)}>
       <div className="v">
         <span className="lab">{fieldLabel(field.key, field.label)}</span>
         {body}
@@ -211,7 +217,7 @@ function Picture({ itemId, index }: { itemId: string; index: number }) {
 
 const CIRC = 2 * Math.PI * 15;
 
-function TotpRow({ itemId, field, notify }: { itemId: string; field: FieldView; notify: Notify }) {
+function TotpRow({ i, itemId, field, notify }: { i: number; itemId: string; field: FieldView; notify: Notify }) {
   const [now, setNow] = useState<{ code: string; remaining: number } | null>(null);
   const [done, copy] = useCopy(itemId, field.index, notify);
 
@@ -229,7 +235,7 @@ function TotpRow({ itemId, field, notify }: { itemId: string; field: FieldView; 
   const code = now?.code ?? "------";
   const remaining = now?.remaining ?? 30;
   return (
-    <div className="f">
+    <div className="f" style={nth(i)}>
       <div className="v">
         <span className="lab">{field.key === "totp" ? t.detail.oneTimePassword : fieldLabel(field.key, field.label)}</span>
         <div className="otp">{code.slice(0, 3)}<em />{code.slice(3)}</div>

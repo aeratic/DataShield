@@ -30,12 +30,67 @@
   --sans: "Archivo", "Helvetica Neue", Arial, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
   --ease: cubic-bezier(.2, .8, .2, 1);
+
+  /* motion (MARKET.md round 4); springs live in src/motion.ts */
+  --dur-tap: 120ms; --dur-ease: 220ms; --dur-reduced: 160ms;
+  --ease-shake: cubic-bezier(.36, .07, .19, .97);
+
+  /* access screen and the one raised pane */
+  --row-hover: rgba(22, 32, 43, .06); --row-sel: rgba(138, 75, 94, .10);
+  --field-bg: var(--sand);
+  --vault-ink: var(--ink);
+  --mono-ring: none;
+  --shadow-tile: 0 1px 0 rgba(255, 255, 255, .7) inset, 0 2px 4px rgba(22, 32, 43, .05), 0 22px 48px -18px rgba(22, 32, 43, .28);
+  --shadow-tile-hi: 0 1px 0 rgba(255, 255, 255, .7) inset, 0 4px 8px rgba(22, 32, 43, .06), 0 40px 70px -24px rgba(22, 32, 43, .38);
+  --wave-opacity: .7; --wave-filter: none;
   color-scheme: light;
 }
 
-/* Dark theme: for now the same light tokens (a later step swaps values here,
-   from DESIGN-SYSTEM.md "Theme / Dark"). The selectors are already in place. */
+/* Dark theme: the night palette from DESIGN-SYSTEM.md "Theme / Dark". It
+   follows the OS; there is no switch in the app. */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { /* dark tokens go here */ }
+  :root:not([data-theme="light"]) {
+  --bg-backdrop: #0f141b; --bg-window: #0f141b; --bg-side: #0f141b;
+  --bg-surface: #16202b; --bg-surface-2: #1b2734; --bg-veil: rgba(22, 32, 43, .6);
+  --fg: #f2f0ea; --fg-2: rgba(242, 240, 234, .82); --fg-3: rgba(242, 240, 234, .55);
+  --fg-on-accent: #16202b;
+  --accent: #bad797; --accent-soft: rgba(186, 215, 151, .12);
+  --danger: #e08a9e;
+  --solid-bg: #f2f0ea; --solid-fg: #16202b;
+  --line: rgba(242, 240, 234, .10); --line-2: rgba(242, 240, 234, .2);
+  --hover: rgba(242, 240, 234, .05); --active: rgba(242, 240, 234, .09);
+  --row-hover: rgba(242, 240, 234, .06); --row-sel: rgba(186, 215, 151, .10);
+  --field-bg: #0f141b;
+  --vault-ink: #34465a; --mono-ring: inset 0 0 0 1px rgba(242, 240, 234, .18);
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, .05) inset, 0 18px 40px -18px rgba(0, 0, 0, .6);
+  --shadow-row: 0 1px 2px rgba(0, 0, 0, .3);
+  --shadow-window: 0 30px 80px rgba(0, 0, 0, .5);
+  --shadow-accent: none;
+  --shadow-tile: 0 1px 0 rgba(255, 255, 255, .06) inset, 0 22px 48px -18px rgba(0, 0, 0, .6);
+  --shadow-tile-hi: 0 1px 0 rgba(255, 255, 255, .08) inset, 0 40px 70px -24px rgba(0, 0, 0, .75);
+  --wave-opacity: .16; --wave-filter: invert(1) hue-rotate(180deg);
+  color-scheme: dark;
+  }
 }
-:root[data-theme="dark"] { /* dark tokens go here */ }
+:root[data-theme="dark"] {
+  --bg-backdrop: #0f141b; --bg-window: #0f141b; --bg-side: #0f141b;
+  --bg-surface: #16202b; --bg-surface-2: #1b2734; --bg-veil: rgba(22, 32, 43, .6);
+  --fg: #f2f0ea; --fg-2: rgba(242, 240, 234, .82); --fg-3: rgba(242, 240, 234, .55);
+  --fg-on-accent: #16202b;
+  --accent: #bad797; --accent-soft: rgba(186, 215, 151, .12);
+  --danger: #e08a9e;
+  --solid-bg: #f2f0ea; --solid-fg: #16202b;
+  --line: rgba(242, 240, 234, .10); --line-2: rgba(242, 240, 234, .2);
+  --hover: rgba(242, 240, 234, .05); --active: rgba(242, 240, 234, .09);
+  --row-hover: rgba(242, 240, 234, .06); --row-sel: rgba(186, 215, 151, .10);
+  --field-bg: #0f141b;
+  --vault-ink: #34465a; --mono-ring: inset 0 0 0 1px rgba(242, 240, 234, .18);
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, .05) inset, 0 18px 40px -18px rgba(0, 0, 0, .6);
+  --shadow-row: 0 1px 2px rgba(0, 0, 0, .3);
+  --shadow-window: 0 30px 80px rgba(0, 0, 0, .5);
+  --shadow-accent: none;
+  --shadow-tile: 0 1px 0 rgba(255, 255, 255, .06) inset, 0 22px 48px -18px rgba(0, 0, 0, .6);
+  --shadow-tile-hi: 0 1px 0 rgba(255, 255, 255, .08) inset, 0 40px 70px -24px rgba(0, 0, 0, .75);
+  --wave-opacity: .16; --wave-filter: invert(1) hue-rotate(180deg);
+  color-scheme: dark;
+}

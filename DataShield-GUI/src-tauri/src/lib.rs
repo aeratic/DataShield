@@ -14,6 +14,7 @@ mod clip;
 mod favicon;
 mod paths;
 mod picture;
+mod recent;
 mod view;
 
 use datashield_core::model;
@@ -88,12 +89,31 @@ fn with_item<T>(state: &AppState, id: &str, f: impl FnOnce(&model::Item) -> Resu
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct VaultList {
-    names: Vec<String>,
+    vaults: Vec<VaultCard>,
+}
+
+/// One card on the access screen: the name plus what this app saw the last
+/// time it opened that vault (see [`recent`]); never anything from inside it.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct VaultCard {
+    name: String,
+    items: Option<usize>,
+    last_opened: Option<u64>,
 }
 
 #[tauri::command]
 fn list_vaults(state: State<'_, AppState>) -> Result<VaultList, String> {
-    Ok(VaultList { names: vault::list_vaults(state.dir()?) })
+    let dir = state.dir()?;
+    let seen = recent::load(dir);
+    let vaults = vault::list_vaults(dir)
+        .into_iter()
+        .map(|name| {
+            let s = seen.get(&name);
+            VaultCard { items: s.map(|s| s.items), last_opened: s.map(|s| s.opened), name }
+        })
+        .collect();
+    Ok(VaultList { vaults })
 }
 
 /// The one place the master password crosses from the webview. It is wiped
@@ -106,6 +126,7 @@ async fn unlock(state: State<'_, AppState>, name: String, password: String) -> R
     password.zeroize();
     match result {
         Ok(v) => {
+            recent::record(&dir, &name, v.items().len());
             state.clip.wipe_now();
             *state.vault() = Some(v);
             state.touch();

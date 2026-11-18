@@ -1,112 +1,250 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { api } from "../api";
-import { errorText, t } from "../strings";
-import { IconPlus } from "./Icons";
+import { animate, useReducedMotion, type Transition } from "motion/react";
+import * as m from "motion/react-m";
+import { api, type VaultCard } from "../api";
+import { glide, morph, reduced, shake, drift } from "../motion";
+import { errorText, openedText, t } from "../strings";
+import { initial, vaultColor } from "./Tile";
 
+// The access screen: vaults float as cards; the chosen one glides to the
+// centre and asks for its password (design/round4/access.html).
+//
 // The master password is read from the input element at submit time and
 // handed straight to `unlock`; it never sits in React state, and the field is
 // emptied as soon as the call returns.
+
+const PIX = [1, 0.3, 0.7, 0.15, 0.5, 1, 0.2, 0.6];
+const fade: Transition = { type: "spring", stiffness: 120, damping: 24 };
+
+type Target = { x: number; y: number; scale: number; opacity: number };
+
+function targets(n: number, sel: number | null, w: number): Target[] {
+  const gap = Math.min(268, w * 0.22, n > 1 ? (w - 320) / (n - 1) : 268);
+  const mid = (n - 1) / 2;
+  let side = -1;
+  return Array.from({ length: n }, (_, i) => {
+    if (sel === null) {
+      const centre = n % 2 === 1 ? i === mid : i % 2 === 0;
+      return { x: (i - mid) * gap, y: centre ? -14 : 10, scale: 1, opacity: 1 };
+    }
+    if (i === sel) return { x: 0, y: -10, scale: 1, opacity: 1 };
+    side = i < sel ? -1 : 1;
+    return { x: side * Math.min(400, w * 0.31), y: 34, scale: 0.82, opacity: 0 };
+  });
+}
+
 export function Access({ onUnlocked }: { onUnlocked: (name: string) => void }) {
-  const [vaults, setVaults] = useState<string[] | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
+  const reduce = !!useReducedMotion();
+  const [vaults, setVaults] = useState<VaultCard[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [sel, setSel] = useState<number | null>(null);
+  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [show, setShow] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const [width, setWidth] = useState(() => window.innerWidth);
   const pwRef = useRef<HTMLInputElement>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const bodies = useRef<(HTMLDivElement | null)[]>([]);
+  const selRef = useRef<number | null>(null);
+  selRef.current = sel;
 
   useEffect(() => {
-    api.listVaults().then(
-      (names) => {
-        setVaults(names);
-        setSelected(names[0] ?? null);
-      },
-      (e) => {
-        setVaults([]);
-        setError(errorText(e));
-      },
-    );
+    api.listVaults().then(setVaults, (e) => {
+      setVaults([]);
+      setLoadError(errorText(e));
+    });
   }, []);
 
   useEffect(() => {
-    pwRef.current?.focus();
-  }, [selected]);
+    const onResize = () => setWidth(window.innerWidth);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  // Idle drift (own Lissajous path per card) and mouse parallax, written
+  // straight to each card body; off under reduced motion.
+  useEffect(() => {
+    if (reduce || !vaults?.length) return;
+    let mx = 0, my = 0, pmx = 0, pmy = 0, last = performance.now(), raf = 0;
+    const phase = vaults.map(() => [Math.random() * 6.28, Math.random() * 6.28]);
+    const onMove = (e: MouseEvent) => {
+      mx = e.clientX / window.innerWidth - 0.5;
+      my = e.clientY / window.innerHeight - 0.5;
+    };
+    const frame = (now: number) => {
+      const dt = Math.min(0.032, (now - last) / 1000);
+      last = now;
+      const tt = now / 1000;
+      pmx += (mx - pmx) * Math.min(1, dt * 4);
+      pmy += (my - pmy) * Math.min(1, dt * 4);
+      const s = selRef.current;
+      bodies.current.forEach((el, i) => {
+        if (!el) return;
+        const idle = s === null ? 1 : s === i ? 0.35 : 0;
+        const px = drift.periodMin + i * drift.periodStep, py = 9 + i * 1.3, amp = drift.ampMin + i;
+        const [p1, p2] = phase[i] ?? [0, 0];
+        const dx = idle * (Math.sin((tt * 6.28) / px + p1) * amp - pmx * (drift.parallax + i * 3));
+        const dy = idle * (Math.cos((tt * 6.28) / py + p2) * amp * 0.8 - pmy * (6 + i * 2));
+        const rot = idle * Math.sin((tt * 6.28) / (px + 3) + p1) * drift.rotate;
+        el.style.transform = `translate3d(${dx.toFixed(2)}px,${dy.toFixed(2)}px,0) rotate(${rot.toFixed(3)}deg)`;
+      });
+      raf = requestAnimationFrame(frame);
+    };
+    window.addEventListener("mousemove", onMove, { passive: true });
+    raf = requestAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("mousemove", onMove);
+      bodies.current.forEach((el) => el && (el.style.transform = ""));
+    };
+  }, [reduce, vaults]);
+
+  // the password row opens once the glide has (nearly) settled
+  useEffect(() => {
+    if (sel === null) return setOpen(false);
+    const h = setTimeout(() => {
+      setOpen(true);
+      pwRef.current?.focus();
+    }, reduce ? 0 : 320);
+    return () => clearTimeout(h);
+  }, [sel, reduce]);
+
+  function pick(i: number) {
+    if (sel !== null || leaving) return;
+    setError(null);
+    setSel(i);
+  }
+
+  function release() {
+    if (busy || leaving) return;
+    if (pwRef.current) pwRef.current.value = "";
+    setError(null);
+    setSel(null);
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     const input = pwRef.current;
-    if (!input || !selected || !input.value || busy) return;
+    if (!input || sel === null || !vaults || !input.value || busy) return;
+    const name = vaults[sel].name;
     setBusy(true);
     setError(null);
     try {
-      await api.unlock(selected, input.value);
+      await api.unlock(name, input.value);
       input.value = "";
-      onUnlocked(selected);
+      setLeaving(true);
+      setTimeout(() => onUnlocked(name), reduce ? 160 : 420);
     } catch (err) {
       input.value = "";
-      setError(errorText(err));
       setBusy(false);
+      setError(errorText(err));
+      if (!reduce && wrapRef.current) animate(wrapRef.current, { x: shake.x }, shake.transition);
       input.focus();
     }
   }
 
+  const list = vaults ?? [];
+  const tg = targets(list.length, sel, width);
+  const focus = sel !== null;
+
   return (
-    <div className="stage">
+    <div className={`access${focus ? " focus" : ""}${leaving ? " leaving" : ""}`}>
       <div className="drag" data-tauri-drag-region />
-      <form className="access-card" onSubmit={submit}>
-        <img className="access-mark" src="/aeratic-mark.svg" alt="Aeratic" />
+      <div className="wave" />
+      <div className="vignette" />
+      <div className="brand">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+          <path d="M12 2.8 4.5 5.8v6c0 4.6 3.1 8.3 7.5 9.4 4.4-1.1 7.5-4.8 7.5-9.4v-6z" />
+          <path d="m8.8 12 2.3 2.3 4.3-4.6" strokeLinecap="round" />
+        </svg>
+        {t.appName}
+        <small>by Aeratic</small>
+      </div>
+
+      <div className="ahead">
+        <div className="akey">{t.access.key}</div>
         <h1>{t.access.title}</h1>
-        <p className="lead">{t.access.lead}</p>
+        <p>{vaults && list.length === 0 ? loadError ?? t.access.noVaults : t.access.lead}</p>
+      </div>
 
-        <div className="key">{t.access.vaultLabel}</div>
-        {vaults && vaults.length === 0 ? (
-          <div className="empty-note">{t.access.noVaults}</div>
-        ) : (
-          <div className="vlist" role="radiogroup" aria-label={t.access.vaultLabel}>
-            {(vaults ?? []).map((name) => (
-              <button
-                type="button"
-                key={name}
-                role="radio"
-                aria-checked={selected === name}
-                className={`vrow${selected === name ? " on" : ""}`}
-                onClick={() => {
-                  setSelected(name);
-                  setError(null);
-                }}
-              >
-                <div className="av">{name.charAt(0).toUpperCase()}</div>
-                <b>{name}</b>
-                <span className="radio" />
-              </button>
-            ))}
-          </div>
-        )}
+      {list.map((v, i) => {
+        const chosen = sel === i;
+        const target = leaving && chosen ? { ...tg[i], scale: 1.06, opacity: 0 } : tg[i];
+        const transition: Transition = reduce
+          ? reduced
+          : leaving && chosen
+            ? { default: morph, opacity: { duration: 0.38, ease: "easeOut" } }
+            : { default: glide, opacity: fade };
+        const color = vaultColor(v.name);
+        return (
+          <m.div
+            key={v.name}
+            className={`vcard${chosen ? " sel" : ""}${chosen && open ? " open" : ""}`}
+            style={{ zIndex: chosen ? 3 : 1, pointerEvents: focus && !chosen ? "none" : undefined }}
+            initial={reduce ? { ...tg[i], opacity: 0 } : { ...tg[i], y: tg[i].y + 40, opacity: 0 }}
+            animate={target}
+            transition={transition}
+            onClick={() => pick(i)}
+          >
+            <div className="vbody" ref={(el) => (bodies.current[i] = el)}>
+              <div className={`pix c-${color}`} aria-hidden="true">
+                {PIX.map((_, k) => <i key={k} style={{ opacity: PIX[(k + i * 3) % 8] }} />)}
+              </div>
+              <div className={`vmono c-${color}`}>{initial(v.name)}</div>
+              <div className="vname">{v.name}</div>
+              <div className="vmeta">
+                <span>{v.items !== null ? t.access.items(v.items) : ""}</span>
+                <span>{openedText(v.lastOpened)}</span>
+              </div>
+              <div className="unlock">
+                <div>
+                  <div className="uwrap" ref={chosen ? wrapRef : undefined}>
+                    {chosen && (
+                      <form className={`afield${error ? " err" : ""}`} autoComplete="off" onSubmit={submit}>
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                          <rect x="5" y="10.5" width="14" height="10" rx="2.5" />
+                          <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" />
+                        </svg>
+                        <input
+                          ref={pwRef}
+                          type="password"
+                          placeholder={t.access.passwordPlaceholder}
+                          aria-label={t.access.passwordLabel}
+                          autoComplete="off"
+                          spellCheck={false}
+                          disabled={busy}
+                          onInput={() => error && setError(null)}
+                        />
+                        <button className={`go${busy ? " busy" : ""}`} type="submit" aria-label={busy ? t.access.unlocking : t.access.unlock}>
+                          <span>{t.access.unlock}</span>
+                          <i className="spin" />
+                        </button>
+                      </form>
+                    )}
+                    <div className={`amsg${error ? " on" : ""}`} role="alert">{error}</div>
+                    <div className="arow">
+                      <button
+                        className="aback"
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          release();
+                        }}
+                      >
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+                        {t.access.back}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </m.div>
+        );
+      })}
 
-        <div className="key">{t.access.passwordLabel}</div>
-        <div className={`pw${error ? " bad" : ""}`}>
-          <input
-            ref={pwRef}
-            type={show ? "text" : "password"}
-            placeholder={t.access.passwordPlaceholder}
-            autoComplete="off"
-            spellCheck={false}
-            disabled={!selected || busy}
-            onInput={() => error && setError(null)}
-            aria-label={t.access.passwordLabel}
-          />
-          <button type="button" className="pill" onClick={() => setShow((s) => !s)} disabled={!selected}>
-            {show ? t.access.hide : t.access.show}
-          </button>
-        </div>
-        <div className="err" role="alert">{error}</div>
-
-        <button className="btn-primary" type="submit" disabled={!selected || busy}>
-          {busy ? t.access.unlocking : t.access.unlock}
-        </button>
-        <button type="button" className="btn-quiet" disabled title={t.access.soon}>
-          <IconPlus /> {t.access.newVault} <span className="soon">{t.access.soon}</span>
-        </button>
-      </form>
+      <button className="aghost addv" disabled title={t.access.soon}>{t.access.openFile}</button>
     </div>
   );
 }

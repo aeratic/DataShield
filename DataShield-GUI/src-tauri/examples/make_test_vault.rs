@@ -4,7 +4,7 @@
 //!   DATASHIELD_HOME=/tmp/ds-demo DS_DEMO_PASSWORD=... \
 //!     cargo run -p datashield-gui --example make_test_vault
 //!
-//! The vault is named "Demo"; the password comes from DS_DEMO_PASSWORD and is
+//! The vault is named "Demo" (or DS_DEMO_NAME); the password comes from DS_DEMO_PASSWORD and is
 //! never printed.
 
 use datashield_core::crypto::{Algorithm, KdfSpec};
@@ -45,7 +45,8 @@ fn main() {
     let password = std::env::var("DS_DEMO_PASSWORD").expect("set DS_DEMO_PASSWORD");
     let dir = PathBuf::from(home).join("UsersVaultData");
     std::fs::create_dir_all(&dir).unwrap();
-    let mut v = Vault::create(&dir, "Demo", &password, Algorithm::Aes256Gcm, KdfSpec::default(), "default").unwrap();
+    let name = std::env::var("DS_DEMO_NAME").unwrap_or_else(|_| "Demo".into());
+    let mut v = Vault::create(&dir, &name, &password, Algorithm::Aes256Gcm, KdfSpec::default(), "default").unwrap();
     let seed = "JBSWY3DPEHPK3PXP";
     let items = vec![
         item("login", "Northwind Bank", true, vec![

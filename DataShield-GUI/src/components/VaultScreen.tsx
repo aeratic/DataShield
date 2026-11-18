@@ -3,7 +3,7 @@ import { api, type ItemSummary, type Overview } from "../api";
 import { categoryChip, categoryName, errorText, t } from "../strings";
 import { Detail } from "./Detail";
 import { CategoryIcon, IconGear, IconGrid, IconLock, IconMemo, IconPlus, IconSearch, IconStar } from "./Icons";
-import { Tile } from "./Tile";
+import { Tile, initial, vaultColor } from "./Tile";
 
 type View = { kind: "all" } | { kind: "fav" } | { kind: "memo" } | { kind: "cat"; id: string };
 
@@ -43,7 +43,7 @@ export function VaultScreen({ onLock, notify }: { onLock: () => void; notify: (m
     if (!visible.some((i) => i.id === selected)) setSelected(visible[0]?.id ?? null);
   }, [visible, selected]);
 
-  if (!data) return <div className="stage"><div className="drag" data-tauri-drag-region /></div>;
+  if (!data) return <div className="drag" data-tauri-drag-region />;
 
   const title =
     view.kind === "all" ? t.side.allItems
@@ -60,8 +60,12 @@ export function VaultScreen({ onLock, notify }: { onLock: () => void; notify: (m
     setQuery("");
   };
 
-  const rowEl = (i: ItemSummary) => (
-    <button key={i.id} className={`r${i.id === selected ? " sel" : ""}`} onClick={() => setSelected(i.id)}>
+  // Rows stay whole when selected: the detail header animates in on its own
+  // (a shared layoutId mounted in both places would blank the row).
+  const rowEl = (i: ItemSummary) => {
+    const on = i.id === selected;
+    return (
+    <button key={i.id} className={`r${on ? " sel" : ""}`} onClick={() => setSelected(i.id)}>
       <Tile label={i.label} itemId={i.id} hasSite={!!i.website} />
       <div className="t">
         <b>{i.label}</b>
@@ -69,15 +73,16 @@ export function VaultScreen({ onLock, notify }: { onLock: () => void; notify: (m
       </div>
       <span className="chip">{categoryChip(i.category, data.categories.find((c) => c.id === i.category)?.name)}</span>
     </button>
-  );
+    );
+  };
 
   return (
-    <div className="stage">
+    <>
       <div className="drag" data-tauri-drag-region />
       <div className="win">
         <aside className="side">
           <div className="vault">
-            <div className="av">{data.name.charAt(0).toUpperCase()}</div>
+            <div className={`av c-${vaultColor(data.name)}`}>{initial(data.name)}</div>
             <div style={{ minWidth: 0 }}>
               <b>{data.name}</b>
               <small>{t.side.personalVault}</small>
@@ -163,6 +168,6 @@ export function VaultScreen({ onLock, notify }: { onLock: () => void; notify: (m
           )}
         </main>
       </div>
-    </div>
+    </>
   );
 }

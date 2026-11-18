@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import * as m from "motion/react-m";
 import { api } from "../api";
+import { glide } from "../motion";
 
 // Pale monogram tile: first letter in a brand color over a 14% tint.
 // When the item has a website and the favicons setting is on, the site's
@@ -34,12 +36,34 @@ function useFavicon(itemId?: string, hasSite?: boolean): string | null {
   return src;
 }
 
-export function Tile({ label, itemId, hasSite }: { label: string; itemId?: string; hasSite?: boolean }) {
+// Vault monograms (access cards, sidebar): solid brand colours, paper letter.
+const VAULT_COLORS = ["plum", "ink", "gold", "sea", "moss"] as const;
+export type VaultColor = (typeof VAULT_COLORS)[number];
+
+export function vaultColor(name: string): VaultColor {
+  let h = 0;
+  for (const ch of name) h = (h * 31 + ch.codePointAt(0)!) >>> 0;
+  return VAULT_COLORS[h % VAULT_COLORS.length];
+}
+
+export function initial(label: string): string {
+  return (label.trim().match(/\p{L}|\p{N}/u)?.[0] ?? "•").toUpperCase();
+}
+
+// With a favicon the icon IS the tile: same size, same radius, cover, no
+// inset; the letter fallback keeps its tinted tile. `layoutId` makes the tile
+// travel between the list row and the detail header.
+export function Tile({ label, itemId, hasSite, layoutId, radius = 10 }: { label: string; itemId?: string; hasSite?: boolean; layoutId?: string; radius?: number }) {
   const icon = useFavicon(itemId, hasSite);
-  const letter = (label.trim().match(/\p{L}|\p{N}/u)?.[0] ?? "•").toUpperCase();
   return (
-    <div className={`tile${icon ? " fav" : ""}`} style={{ ["--c" as string]: colorFor(label) }} aria-hidden="true">
-      {icon ? <img src={icon} alt="" draggable={false} /> : letter}
-    </div>
+    <m.div
+      layoutId={layoutId}
+      transition={glide}
+      className={`tile${icon ? " fav" : ""}`}
+      style={{ ["--c" as string]: colorFor(label), borderRadius: radius }}
+      aria-hidden="true"
+    >
+      {icon ? <img src={icon} alt="" draggable={false} /> : initial(label)}
+    </m.div>
   );
 }

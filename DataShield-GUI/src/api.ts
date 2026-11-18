@@ -34,10 +34,12 @@ export type ItemDetail = {
   created: string | null;
   fields: FieldView[];
 };
+/** An access-screen card: what this app recorded the last time it opened the vault. */
+export type VaultCard = { name: string; items: number | null; lastOpened: number | null };
 export type TotpNow = { code: string; remaining: number };
 
 type Api = {
-  listVaults(): Promise<string[]>;
+  listVaults(): Promise<VaultCard[]>;
   unlock(name: string, password: string): Promise<void>;
   lock(): Promise<void>;
   heartbeat(): Promise<void>;
@@ -53,7 +55,7 @@ type Api = {
 };
 
 const tauriApi: Api = {
-  listVaults: () => invoke<{ names: string[] }>("list_vaults").then((r) => r.names),
+  listVaults: () => invoke<{ vaults: VaultCard[] }>("list_vaults").then((r) => r.vaults),
   unlock: (name, password) => invoke("unlock", { name, password }),
   lock: () => invoke("lock"),
   heartbeat: () => invoke("heartbeat"),

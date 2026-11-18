@@ -43,7 +43,11 @@ const lockedCbs: (() => void)[] = [];
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export const devMock = {
-  listVaults: async () => ["Demo", "Work"],
+  listVaults: async () => [
+    { name: "Demo", items: 6, lastOpened: Math.floor(Date.now() / 1000) - 86400 },
+    { name: "Aeratic", items: 58, lastOpened: Math.floor(Date.now() / 1000) - 600 },
+    { name: "Famiglia", items: null, lastOpened: null },
+  ],
   unlock: async (_n: string, p: string) => { await wait(300); if (p !== "demo") throw "wrong_password"; open = true; },
   lock: async () => { open = false; },
   heartbeat: async () => {},

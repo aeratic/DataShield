@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { LazyMotion, MotionConfig, domMax } from "motion/react";
+import * as m from "motion/react-m";
 import { api } from "./api";
 import { Access } from "./components/Access";
 import { VaultScreen } from "./components/VaultScreen";
@@ -46,9 +48,17 @@ export default function App() {
   }, []);
 
   return (
-    <>
-      {open ? <VaultScreen onLock={lock} notify={notify} /> : <Access onUnlocked={() => setOpen(true)} />}
-      {toast && <div className="toast" role="status">{toast}</div>}
-    </>
+    <LazyMotion features={domMax} strict>
+      <MotionConfig reducedMotion="user">
+        {open ? (
+          <m.div className="screen" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.45, delay: 0.05, ease: [0.2, 0.8, 0.2, 1] }}>
+            <VaultScreen onLock={lock} notify={notify} />
+          </m.div>
+        ) : (
+          <Access onUnlocked={() => setOpen(true)} />
+        )}
+        {toast && <div className="toast" role="status">{toast}</div>}
+      </MotionConfig>
+    </LazyMotion>
   );
 }
