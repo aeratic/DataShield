@@ -1,7 +1,8 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties, type MutableRefObject } from "react";
 import * as m from "motion/react-m";
 import { createPortal } from "react-dom";
-import { api, type FieldView, type ItemDetail } from "../api";
+import { api, type CategoryInfo, type FieldView, type ItemDetail } from "../api";
+import { Editor } from "./Editor";
 import { categoryChip, errorText, fieldLabel, longDate, stamp, t } from "../strings";
 import { usePrefs } from "../prefs";
 import { TechPanel } from "./ModeToggle";
@@ -16,8 +17,16 @@ type Notify = (msg: string) => void;
 
 // Revealed values live only in this component's state; it is keyed by item,
 // so switching item or locking unmounts it and the values are gone.
-export function Detail({ itemId, notify }: { itemId: string; notify: Notify }) {
+export function Detail({ itemId, notify, cats, onChanged, onDirty, saveRef }: {
+  itemId: string; notify: Notify; cats: CategoryInfo[];
+  /** after a save (the item id) or a delete (null) */
+  onChanged: (id: string | null) => void;
+  onDirty: (dirty: boolean) => void;
+  saveRef: MutableRefObject<(() => Promise<boolean>) | null>;
+}) {
   const [item, setItem] = useState<ItemDetail | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [rev, setRev] = useState(0);
   const [revealed, setRevealed] = useState<Record<number, string>>({});
   const { dev, prefs } = usePrefs();
   const [model, setModel] = useState<boolean | null>(null);
@@ -37,9 +46,22 @@ export function Detail({ itemId, notify }: { itemId: string; notify: Notify }) {
     return () => {
       live = false;
     };
-  }, [itemId, notify]);
+  }, [itemId, notify, rev]);
 
   if (!item) return null;
+
+  if (editing) {
+    return (
+      <Editor item={item} category={item.category} cats={cats} notify={notify} onDirty={onDirty} saveRef={saveRef}
+        onCancel={() => setEditing(false)}
+        onDone={(id) => {
+          setEditing(false);
+          setRevealed({});
+          if (id) setRev((r) => r + 1);
+          onChanged(id);
+        }} />
+    );
+  }
 
   const by = (role: FieldView["role"]) => item.fields.filter((f) => f.role === role);
   const main = [...by("username"), ...by("password"), ...by("totp")];
@@ -84,7 +106,7 @@ export function Detail({ itemId, notify }: { itemId: string; notify: Notify }) {
             )}
           </div>
         </div>
-        <button className="ghost-btn" disabled title={t.access.soon}>
+        <button className="ghost-btn" onClick={() => setEditing(true)}>
           <IconEdit /> {t.detail.edit}
         </button>
       </m.div>

@@ -11,7 +11,7 @@ export type ItemSummary = {
   website: string | null;
   favorite: boolean;
 };
-export type CategoryCount = { id: string; name: string | null; count: number };
+export type CategoryCount = { id: string; name: string | null; count: number; custom: boolean; icon: string | null };
 export type Overview = { name: string; categories: CategoryCount[]; items: ItemSummary[] };
 export type FieldRole = "username" | "password" | "totp" | "website" | "notes" | "other";
 export type FieldView = {
@@ -54,6 +54,16 @@ export type Settings = {
 export type AllPrefs = { gui: GuiPrefs; settings: Settings; dataDir: string };
 export type DevStatus = { dataDir: string; agent: { file: boolean; port: number; listening: boolean }; modelPresent: boolean };
 export type TotpNow = { code: string; remaining: number };
+/** One slot of a category's template (metadata only). */
+export type TemplateField = { key: string; kind: string; label: string | null; secret: boolean };
+export type CategoryInfo = { id: string; name: string | null; custom: boolean; icon: string | null; template: TemplateField[] };
+/** An editor row sent back to Rust. `value: null` keeps the stored value (an untouched secret). */
+export type DraftField = { orig: number | null; key: string | null; kind: string; label: string | null; value: string | null; image: string | null };
+export type Draft = { id: string | null; category: string; label: string; favorite: boolean; fields: DraftField[] };
+export type PickedImage = { token: string; preview: string | null; mime: string; bytes: number };
+export type CryptoChoice = { name: string; note: string; hardened: boolean };
+export type CryptoChoices = { algorithms: CryptoChoice[]; kdfs: CryptoChoice[]; defaultAlgorithm: string; defaultKdf: string };
+export type NewVault = { name: string; password: string; confirm: string; algorithm: string | null; kdf: string | null };
 
 type Api = {
   listVaults(): Promise<VaultCard[]>;
@@ -78,6 +88,23 @@ type Api = {
   devStatus(): Promise<DevStatus>;
   quit(): Promise<void>;
   onConfirmExit(cb: () => void): Promise<UnlistenFn>;
+  saveItem(draft: Draft): Promise<string>;
+  deleteItem(id: string): Promise<void>;
+  setFavorite(id: string, on: boolean): Promise<boolean>;
+  categories(): Promise<CategoryInfo[]>;
+  addCategory(name: string, icon: string | null): Promise<string>;
+  renameCategory(id: string, name: string, icon: string | null): Promise<void>;
+  deleteCategory(id: string, moveTo: string | null): Promise<void>;
+  /** A fresh password, for the editor input that asked only. */
+  generatePassword(length: number, symbols: boolean): Promise<string>;
+  /** Native file dialog on the Rust side; the picture is staged there. */
+  pickImage(): Promise<PickedImage | null>;
+  cryptoChoices(): Promise<CryptoChoices>;
+  createVault(v: NewVault): Promise<void>;
+  changePassword(current: string, next: string, confirm: string): Promise<void>;
+  /** Native file dialog; returns the file name only. */
+  pickVaultFile(): Promise<string | null>;
+  importVault(password: string): Promise<string>;
 };
 
 const tauriApi: Api = {
@@ -102,6 +129,20 @@ const tauriApi: Api = {
   devStatus: () => invoke("dev_status"),
   quit: () => invoke("quit_app"),
   onConfirmExit: (cb) => listen("confirm-exit", cb),
+  saveItem: (draft) => invoke("save_item", { draft }),
+  deleteItem: (id) => invoke("delete_item", { id }),
+  setFavorite: (id, on) => invoke("set_favorite", { id, on }),
+  categories: () => invoke("categories"),
+  addCategory: (name, icon) => invoke("add_category", { name, icon }),
+  renameCategory: (id, name, icon) => invoke("rename_category", { id, name, icon }),
+  deleteCategory: (id, moveTo) => invoke("delete_category", { id, moveTo }),
+  generatePassword: (length, symbols) => invoke("generate_password", { length, symbols }),
+  pickImage: () => invoke("pick_image"),
+  cryptoChoices: () => invoke("crypto_choices"),
+  createVault: (v) => invoke("create_vault", { ...v }),
+  changePassword: (current, next, confirm) => invoke("change_password", { current, new: next, confirm }),
+  pickVaultFile: () => invoke("pick_vault_file"),
+  importVault: (password) => invoke("import_vault", { password }),
 };
 
 const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;

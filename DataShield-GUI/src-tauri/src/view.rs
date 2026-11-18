@@ -26,6 +26,9 @@ pub struct CategoryCount {
     /// (the frontend names those from its strings file).
     pub name: Option<String>,
     pub count: usize,
+    /// A user-made category (can be renamed / deleted, kept even when empty).
+    pub custom: bool,
+    pub icon: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -121,9 +124,11 @@ pub fn overview(vault: &Vault) -> Overview {
         .into_iter()
         .map(|(id, name)| {
             let count = items.iter().filter(|i| i.category == id).count();
-            CategoryCount { id, name, count }
+            let def = vault.content.categories.iter().find(|c| c.id == id);
+            let icon = def.and_then(|d| d.extra.get(crate::edit::ICON_KEY)).and_then(|v| v.as_str()).map(String::from);
+            CategoryCount { custom: def.is_some(), icon, id, name, count }
         })
-        .filter(|c| c.count > 0)
+        .filter(|c| c.count > 0 || c.custom)
         .collect();
     let mut summaries: Vec<ItemSummary> = items.iter().map(summary).collect();
     summaries.sort_by_key(|s| s.label.to_lowercase());

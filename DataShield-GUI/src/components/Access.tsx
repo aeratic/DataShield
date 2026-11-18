@@ -9,6 +9,7 @@ import { usePrefs } from "../prefs";
 import { ModeToggle, TechPanel } from "./ModeToggle";
 import { initial, vaultColor } from "./Tile";
 import { Mark } from "./Mark";
+import { ImportSheet, NewVaultSheet } from "./VaultForms";
 
 // The access screen: vaults float as cards; the chosen one glides to the
 // centre and asks for its password (design/round4/access.html).
@@ -47,6 +48,8 @@ export function Access({ onUnlocked }: { onUnlocked: (name: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
+  /** the New vault / Open file sheet over the cards */
+  const [sheet, setSheet] = useState<null | "new" | { file: string }>(null);
   const [width, setWidth] = useState(() => window.innerWidth);
   const pwRef = useRef<HTMLInputElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -149,12 +152,26 @@ export function Access({ onUnlocked }: { onUnlocked: (name: string) => void }) {
     }
   }
 
+  function enter(name: string) {
+    setLeaving(true);
+    setTimeout(() => onUnlocked(name), reduce ? 160 : 420);
+  }
+
+  async function openFile() {
+    try {
+      const file = await api.pickVaultFile();
+      if (file) setSheet({ file });
+    } catch (e) {
+      setLoadError(errorText(e));
+    }
+  }
+
   const list = vaults ?? [];
   const tg = targets(list.length, sel, width);
   const focus = sel !== null;
 
   return (
-    <div className={`access${focus ? " focus" : ""}${leaving ? " leaving" : ""}`}>
+    <div className={`access${focus || sheet ? " focus" : ""}${sheet ? " sheeted" : ""}${leaving ? " leaving" : ""}`}>
       <div className="drag" data-tauri-drag-region />
       <Wave className="wave" />
       <div className="vignette" />
@@ -260,7 +277,17 @@ export function Access({ onUnlocked }: { onUnlocked: (name: string) => void }) {
         );
       })}
 
-      <button className="aghost addv" disabled title={t.access.soon}>{t.access.openFile}</button>
+      <div className="addv">
+        <button className="aghost" onClick={() => setSheet("new")}>{t.vaultNew.open}</button>
+        <button className="aghost" onClick={openFile}>{t.access.openFile}</button>
+      </div>
+      {sheet && (
+        <div className="sheet-wrap">
+          {sheet === "new"
+            ? <NewVaultSheet onCancel={() => setSheet(null)} onCreated={enter} />
+            : <ImportSheet file={sheet.file} onCancel={() => setSheet(null)} onOpened={enter} />}
+        </div>
+      )}
     </div>
   );
 }

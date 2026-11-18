@@ -3,6 +3,7 @@ import { api, type DevStatus } from "../api";
 import { usePrefs } from "../prefs";
 import { t } from "../strings";
 import { ModeToggle } from "./ModeToggle";
+import { ChangePassword } from "./VaultForms";
 
 type Notify = (msg: string) => void;
 
@@ -55,6 +56,12 @@ export function SettingsPage({ notify, onBack }: { notify: Notify; onBack: () =>
             </Row>
           </>
         )}
+      </Group>
+
+      <Group title={t.pw.group}>
+        <Row label={t.pw.change} hint={t.pw.changeHint} wide>
+          <ChangePassword notify={notify} />
+        </Row>
       </Group>
 
       <Group title={t.settings.appearance}>
@@ -160,9 +167,9 @@ function Group({ title, dev, children }: { title: string; dev?: boolean; childre
   );
 }
 
-function Row({ label, hint, dev, leaks, children }: { label: string; hint: string; dev?: boolean; leaks?: boolean; children?: ReactNode }) {
+function Row({ label, hint, dev, leaks, wide, children }: { label: string; hint: string; dev?: boolean; leaks?: boolean; wide?: boolean; children?: ReactNode }) {
   return (
-    <div className={`st-row${leaks ? " leaks" : ""}`}>
+    <div className={`st-row${leaks ? " leaks" : ""}${wide ? " wide" : ""}`}>
       <div className="st-text">
         <b>{label}{dev && <span className="st-tag">dev</span>}{leaks && <span className="chip secret">SECRET LEAVES</span>}</b>
         <span>{hint}</span>
