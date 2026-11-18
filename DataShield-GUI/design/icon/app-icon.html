@@ -1,0 +1,29 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+html,body{margin:0;background:transparent;width:1024px;height:1024px}
+.tile{position:absolute;left:100px;top:100px;width:824px;height:824px;border-radius:185px;corner-shape:squircle;overflow:hidden;
+  background:
+    radial-gradient(60% 50% at 50% 60%, rgba(103,6,38,.42) 0%, rgba(103,6,38,0) 70%),
+    radial-gradient(28% 26% at 50% 54%, rgba(217,168,40,.14) 0%, rgba(217,168,40,0) 100%),
+    radial-gradient(75% 55% at 50% 10%, rgba(255,255,255,.16) 0%, rgba(255,255,255,.03) 50%, rgba(255,255,255,0) 100%),
+    linear-gradient(180deg,#2a3846 0%,#16202b 55%,#0b0f14 100%);
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.22), inset 0 0 0 3px rgba(255,255,255,.05), inset 0 -3px 0 rgba(0,0,0,.35);}
+svg{position:absolute;left:0;top:0}
+</style></head><body>
+<div class="tile"></div>
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f1c34c"/><stop offset=".5" stop-color="#d9a828"/><stop offset="1" stop-color="#b6841a"/></linearGradient>
+    <filter id="dropshadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="16"/><feOffset dy="22" result="o"/>
+      <feComponentTransfer><feFuncA type="linear" slope="0.6"/></feComponentTransfer>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <g filter="url(#dropshadow)"><path d="M 512 262 L 762 512 L 512 762 L 262 512 Z" fill="url(#gold)"/></g>
+  <path d="M 512 262 L 762 512 L 512 512 Z" fill="#fff" opacity=".10"/>
+  <path d="M 512 262 L 262 512 L 512 512 Z" fill="#fff" opacity=".20"/>
+  <path d="M 262 512 L 512 762 L 512 512 Z" fill="#000" opacity=".06"/>
+  <path d="M 762 512 L 512 762 L 512 512 Z" fill="#000" opacity=".14"/>
+  <path d="M 512 262 L 762 512 L 512 762 L 262 512 Z" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="2"/>
+</svg>
+</body></html>
