@@ -849,3 +849,26 @@ body { font: var(--t-body); }
 .setbar h1 { margin: 0; font: var(--t-heading); letter-spacing: -.01em; }
 .setbody { overflow-y: auto; min-height: 0; display: flex; flex-direction: column; padding: 0 24px 32px; }
 .setbody .settings { padding-top: 8px; }
+
+/* ---------- type v3: Archivo (brand voice) + Instrument Sans (text) + Geist Mono (codes) ---------- */
+body { font-feature-settings: "kern", "calt"; text-rendering: optimizeLegibility; }
+.ahead h1, .vname, .vmono, .av, .vault b, .lrow h2, .tile, .head h1, .st-head h1, .memo-head h1, .ovw-stats dd { font-family: var(--display); }
+.ahead h1 { letter-spacing: -.025em; }
+.vname { letter-spacing: -.01em; }
+.lrow h2, .head h1, .st-head h1, .memo-head h1 { letter-spacing: -.015em; }
+.akey, .nk, .gk, .key, .sk, .f .lab { letter-spacing: .14em; }
+.r b { letter-spacing: -.003em; }
+.otp { letter-spacing: .06em; }
+.otp, .cd, .rmeta, .vmeta, .ovw-stats dd, .tech, .f .val.mono { font-variant-numeric: tabular-nums slashed-zero; }
+.tech, .vtech, .stech { letter-spacing: 0; }
+.notes em, .notes i { font-style: italic; }
+
+/* brand lockup on Access: "by" + Aeratic mark + ÆRATIC, set as the aeratic.com header */
+.alock { display: inline-flex; align-items: center; gap: 9px; color: var(--fg); line-height: 1; }
+.alock-by { font: 600 11px/1 var(--mono); letter-spacing: .22em; color: var(--fg-3); margin-right: 1px; }
+.alock .amark { display: block; flex: none; }
+.alock-word { font: 900 20px/1 var(--display); letter-spacing: -.01em; }
+.asig { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 4; gap: 8px; align-items: baseline; transition: opacity .4s var(--ease); }
+.asig .alock-word { font-size: 19px; }
+.access.focus .asig, .access.sheeted .asig, .access.leaving .asig { opacity: 0; pointer-events: none; }
+.access .addv { bottom: 84px; }

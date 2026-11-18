@@ -6,3 +6,13 @@ export function Mark({ size = 24, className = "" }: { size?: number; className?:
     </svg>
   );
 }
+
+// The Aeratic signature, set as the aeratic.com header wordmark.
+export function AeraticLockup({ className = "" }: { className?: string }) {
+  return (
+    <span className={`alock ${className}`} translate="no">
+      <small className="alock-by">by</small>
+      <b className="alock-word">ÆRATIC</b>
+    </span>
+  );
+}
