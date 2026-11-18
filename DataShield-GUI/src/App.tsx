@@ -6,6 +6,7 @@ import * as m from "motion/react-m";
 import { api } from "./api";
 import { Access } from "./components/Access";
 import { VaultScreen } from "./components/VaultScreen";
+import { PixelWipe, type WipeRun } from "./components/Embrace";
 import { PrefsProvider, usePrefs } from "./prefs";
 import { errorText, t } from "./strings";
 
@@ -25,6 +26,18 @@ function Shell() {
   const { prefs } = usePrefs();
   const [confirmExit, setConfirmExit] = useState(false);
   const [open, setOpen] = useState(false);
+  // Access <-> vault handoff: the pixel wipe covers the window, the screens
+  // swap underneath while it is covered, then it uncovers the new one.
+  const [wipe, setWipe] = useState<WipeRun | null>(null);
+  const wipeId = useRef(0);
+  const openRef = useRef(open);
+  openRef.current = open;
+  const startWipe = useCallback((kind: WipeRun["kind"], from: DOMRect | null) => {
+    setWipe((w) => w ?? { kind, from, id: ++wipeId.current });
+  }, []);
+  const toAccess = useCallback(() => {
+    if (openRef.current) startWipe("lock", null);
+  }, [startWipe]);
   const [toast, setToast] = useState<string | null>(null);
   const toastShown = useLast(toast);
   const toastTimer = useRef<number>();
@@ -39,11 +52,11 @@ function Shell() {
   // Rust-side lock (idle timer) brings us back to the Access screen;
   // unmounting the vault screen drops every revealed value with it.
   useEffect(() => {
-    const p = api.onLocked(() => setOpen(false));
+    const p = api.onLocked(toAccess);
     return () => {
       p.then((un) => un());
     };
-  }, []);
+  }, [toAccess]);
 
   useEffect(() => {
     if (!open) return;
@@ -66,20 +79,25 @@ function Shell() {
   }, []);
 
   const lock = useCallback(() => {
-    setOpen(false);
+    toAccess();
     api.lock().catch(() => {});
-  }, []);
+  }, [toAccess]);
 
   return (
     <LazyMotion features={domMax} strict>
       <MotionConfig reducedMotion={prefs?.settings.reduceMotion ? "always" : "user"}>
         {open ? (
-          <m.div className="screen" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.45, delay: 0.05, ease: [0.2, 0.8, 0.2, 1] }}>
+          <div className="screen">
             <VaultScreen onLock={lock} notify={notify} />
-          </m.div>
+          </div>
         ) : (
-          <Access onUnlocked={() => setOpen(true)} />
+          <Access onUnlocked={(_, from) => startWipe("open", from)} />
         )}
+        <PixelWipe
+          run={wipe}
+          onCovered={() => setOpen(wipe?.kind === "open")}
+          onDone={() => setWipe(null)}
+        />
         <Dock show={!!toast}>
           <m.div className="toast" role="status" layout transition={{ layout: glide }}>
             <m.span key={toastShown ?? ""} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={ease}>{toastShown}</m.span>

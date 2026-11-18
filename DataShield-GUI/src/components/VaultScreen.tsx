@@ -1,4 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence } from "motion/react";
+import * as m from "motion/react-m";
+import { ease, glide } from "../motion";
+import { Modal } from "./Modal";
+import { VaultOverview } from "./Overview";
 import { api, type CategoryInfo, type DevStatus, type Hit, type ItemSummary, type Overview, type SyncReport } from "../api";
 import { usePrefs } from "../prefs";
 import { SettingsPage } from "./Settings";
@@ -8,9 +13,8 @@ import { categoryChip, categoryName, errorText, t } from "../strings";
 import { Detail } from "./Detail";
 import { CategoryChooser, Editor } from "./Editor";
 import { CategoryForm, CategoryMenu } from "./Categories";
-import { CategoryIcon, IconGear, IconGrid, IconLock, IconMemo, IconPlus, IconSearch, IconStar } from "./Icons";
+import { CategoryIcon, IconGear, IconGrid, IconLock, IconMemo, IconPlus, IconSearch, IconStar, IconStarFilled, WhereIcon } from "./Icons";
 import { Tile, initial, vaultColor } from "./Tile";
-import { Mark } from "./Mark";
 import { MemoPane } from "./Memo";
 import { RagGate, RagStatusLine, useRag } from "./Semantic";
 import { syncReportText } from "./Settings";
@@ -27,8 +31,9 @@ export function VaultScreen({ onLock, notify }: { onLock: () => void; notify: (m
   const { dev, prefs } = usePrefs();
   const [status, setStatus] = useState<DevStatus | null>(null);
   const [cats, setCats] = useState<CategoryInfo[]>([]);
-  /** new item: choosing its category, or editing it */
-  const [creating, setCreating] = useState<null | "choose" | { category: string }>(null);
+  /** new item: the category popup is open, or its editor is in the pane */
+  const [choosing, setChoosing] = useState(false);
+  const [creating, setCreating] = useState<null | { category: string }>(null);
   const [dirty, setDirty] = useState(false);
   const [pending, setPending] = useState<null | (() => void)>(null);
   const [rev, setRev] = useState(0);
@@ -93,6 +98,14 @@ export function VaultScreen({ onLock, notify }: { onLock: () => void; notify: (m
     };
   }, [dev]);
 
+  // back to the window (maybe from the TUI, which saves the same file): the
+  // Rust side adopts the file's newer content, the list follows
+  useEffect(() => {
+    const back = () => api.overview().then(setData, () => {});
+    window.addEventListener("focus", back);
+    return () => window.removeEventListener("focus", back);
+  }, []);
+
   useEffect(() => {
     api.overview().then(setData, (e) => {
       notify(errorText(e));
@@ -118,10 +131,24 @@ export function VaultScreen({ onLock, notify }: { onLock: () => void; notify: (m
     return items;
   }, [data, view, query, byMeaning]);
 
-  // keep a valid selection: the first visible item when the current one is filtered out
+  // nothing is selected until the user picks: the pane shows the vault
+  // overview; a selection that leaves the list (other category, deleted)
+  // goes back to it. A search narrowing the list keeps it.
   useEffect(() => {
-    if (!visible.some((i) => i.id === selected)) setSelected(visible[0]?.id ?? null);
-  }, [visible, selected]);
+    if (selected && !query.trim() && !visible.some((i) => i.id === selected)) setSelected(null);
+  }, [visible, selected, query]);
+
+  const toggleFav = useCallback((id: string) => {
+    const cur = data?.items.find((i) => i.id === id);
+    if (!cur) return;
+    const on = !cur.favorite;
+    const put = (v: boolean) => setData((d) => d && { ...d, items: d.items.map((i) => (i.id === id ? { ...i, favorite: v } : i)) });
+    put(on);
+    api.setFavorite(id, on).catch((e) => {
+      put(!on);
+      notify(errorText(e));
+    });
+  }, [data, notify]);
 
   if (!data) return <div className="drag" data-tauri-drag-region />;
 
@@ -138,6 +165,7 @@ export function VaultScreen({ onLock, notify }: { onLock: () => void; notify: (m
   const go = (v: View) => guard(() => {
     setSettingsOpen(false);
     setCreating(null);
+    setChoosing(false);
     setView(v);
     setQuery("");
   });
@@ -171,8 +199,9 @@ export function VaultScreen({ onLock, notify }: { onLock: () => void; notify: (m
   const rowEl = (i: ItemSummary) => {
     const on = i.id === selected;
     return (
-    <button key={i.id} className={`r${on && !creating ? " sel" : ""}`} onClick={() => pick(i.id)}>
-      <Tile label={i.label} itemId={i.id} hasSite={!!i.website} />
+    <div key={i.id} className={`rw${i.favorite ? " fav" : ""}`}>
+    <button className={`r${on && !creating ? " sel" : ""}`} onClick={() => pick(i.id)}>
+      <Tile label={i.label} itemId={i.id} site={i.website} />
       <div className="t">
         <b>{i.label}</b>
         {i.subtitle && <span className="sub">{i.subtitle}</span>}
@@ -180,6 +209,11 @@ export function VaultScreen({ onLock, notify }: { onLock: () => void; notify: (m
       {dev ? <span className="rmeta">{i.category} · {i.id.slice(0, 4)}…{i.id.slice(-2)}</span>
         : <span className="chip">{categoryChip(i.category, data.categories.find((c) => c.id === i.category)?.name)}</span>}
     </button>
+    <button className="rstar" aria-pressed={i.favorite} title={i.favorite ? t.list.unstar : t.list.star} aria-label={i.favorite ? t.list.unstar : t.list.star}
+      onClick={() => toggleFav(i.id)}>
+      {i.favorite ? <IconStarFilled /> : <IconStar />}
+    </button>
+    </div>
     );
   };
 
@@ -189,7 +223,7 @@ export function VaultScreen({ onLock, notify }: { onLock: () => void; notify: (m
     const i = data.items.find((x) => x.id === h.id)!;
     return (
       <button key={h.id} className={`r hit${i.id === selected && !creating ? " sel" : ""}`} onClick={() => pick(i.id)}>
-        <Tile label={i.label} itemId={i.id} hasSite={!!i.website} />
+        <Tile label={i.label} itemId={i.id} site={i.website} />
         <div className="t">
           <b>{i.label}</b>
           <span className="sub snip">{h.snippet.split("\n").join(" · ")}</span>
@@ -202,14 +236,29 @@ export function VaultScreen({ onLock, notify }: { onLock: () => void; notify: (m
   return (
     <>
       <div className="drag" data-tauri-drag-region />
-      <div className="win">
+      <AnimatePresence mode="wait" initial={false}>
+      {settingsOpen ? (
+        <m.div key="settings" className="setwin" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}
+          transition={{ ...glide, opacity: ease }}>
+          <div className="setbar">
+            <button className="aback" onClick={() => setSettingsOpen(false)}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+              {t.settings.back}
+            </button>
+            <h1>{t.settings.title}</h1>
+          </div>
+          <div className="setbody">
+            <SettingsPage screen notify={notify} vault={data.name} onBack={() => setSettingsOpen(false)} />
+          </div>
+        </m.div>
+      ) : (
+      <m.div key="vault" className="win" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}
+        transition={{ ...glide, opacity: ease }}>
         <aside className="side">
           <div className="vault">
             <div className={`av c-${vaultColor(data.name)}`}>{initial(data.name)}</div>
-            <div style={{ minWidth: 0 }}>
-              <b>{data.name}</b>
-              <small>{t.side.personalVault}</small>
-            </div>
+            <b title={data.name}>{data.name}</b>
+            <span className="vwhere" title={t.access.where[data.where]} aria-label={t.access.where[data.where]}><WhereIcon where={data.where} size={15} /></span>
           </div>
           <nav className="nav">
             <button className={`ni${isOn({ kind: "all" }) ? " on" : ""}`} onClick={() => go({ kind: "all" })}>
@@ -223,12 +272,8 @@ export function VaultScreen({ onLock, notify }: { onLock: () => void; notify: (m
             </button>
             <div className="nk nk-row">
               {t.side.categories}
-              <button className="nk-add" title={t.catEdit.add} aria-label={t.catEdit.add} onClick={() => setAddingCat((a) => !a)}><IconPlus /></button>
+              <button className="nk-add" title={t.catEdit.add} aria-label={t.catEdit.add} onClick={() => setAddingCat(true)}><IconPlus /></button>
             </div>
-            <Reveal show={addingCat}>
-              <CategoryForm notify={notify} onCancel={() => setAddingCat(false)}
-                onDone={(id) => { setAddingCat(false); reload(); if (id) go({ kind: "cat", id }); }} />
-            </Reveal>
             {data.categories.map((c) => c.custom ? (
               <CategoryMenu key={c.id} cat={c} cats={cats} on={isOn({ kind: "cat", id: c.id })} notify={notify}
                 onOpen={() => go({ kind: "cat", id: c.id })}
@@ -250,27 +295,27 @@ export function VaultScreen({ onLock, notify }: { onLock: () => void; notify: (m
           )}
           <div className="foot">
             <button className="btn-lock" onClick={onLock}><IconLock />{t.side.lock}</button>
-            <button className={`ibtn${settingsOpen ? " on" : ""}`} title={t.side.settings} aria-label={t.side.settings} aria-pressed={settingsOpen} onClick={() => guard(() => { setCreating(null); setSettingsOpen((o) => !o); })}><IconGear /></button>
+            <button className="ibtn" title={t.side.settings} aria-label={t.side.settings} onClick={() => guard(() => { setCreating(null); setChoosing(false); setSettingsOpen(true); })}><IconGear /></button>
           </div>
         </aside>
 
-        {settingsOpen ? (
-          <main className="detail wide">
-            <SettingsPage notify={notify} vault={data.name} onBack={() => setSettingsOpen(false)} />
-          </main>
-        ) : view.kind === "memo" ? (
+        {view.kind === "memo" ? (
           <main className="detail wide memo-main">
             <MemoPane notify={notify} rag={rag} setRag={setRag} />
           </main>
         ) : (<>
         <section className="list">
           <div className="lh">
+            <div className="lrow">
+              <h2>{title}<small>{hits ? hits.length : visible.length}</small></h2>
+              <button className="new" onClick={() => guard(() => setChoosing(true))}><IconPlus />{t.list.newItem}</button>
+            </div>
             <label className="search">
               <IconSearch />
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder={t.list.searchIn(data.name)}
+                placeholder={view.kind === "all" ? t.list.searchAll : view.kind === "fav" ? t.list.searchFav : t.list.searchCat(title)}
                 spellCheck={false}
                 autoComplete="off"
               />
@@ -279,10 +324,6 @@ export function VaultScreen({ onLock, notify }: { onLock: () => void; notify: (m
               </button>
             </label>
             <Reveal show={byMeaning}><RagGate rag={rag} setRag={setRag} scope="items" notify={notify} /></Reveal>
-            <div className="lrow">
-              <h2>{title}<small>{hits ? hits.length : visible.length}</small></h2>
-              <button className="new" onClick={() => guard(() => { setSettingsOpen(false); setCreating("choose"); })}><IconPlus />{t.list.newItem}</button>
-            </div>
           </div>
           <div className="rows">
             {hits !== null || (searching && byMeaning && query.trim()) ? (
@@ -305,9 +346,7 @@ export function VaultScreen({ onLock, notify }: { onLock: () => void; notify: (m
         </section>
 
         <main className="detail">
-          {creating === "choose" ? (
-            <CategoryChooser cats={cats} onCancel={() => setCreating(null)} onPick={(category) => setCreating({ category })} />
-          ) : creating ? (
+          {creating ? (
             <>
               <div className="dbar">
                 <span className="crumb">{title}</span>
@@ -316,7 +355,7 @@ export function VaultScreen({ onLock, notify }: { onLock: () => void; notify: (m
               </div>
               <Editor key={`new:${creating.category}:${rev}`} item={null} category={creating.category} cats={cats} notify={notify}
                 onDirty={setDirty} saveRef={saveRef}
-                onChangeCategory={() => guard(() => setCreating("choose"))}
+                onChangeCategory={() => guard(() => setChoosing(true))}
                 onCancel={() => { setDirty(false); setCreating(null); }}
                 onDone={(id) => { setCreating(null); setView({ kind: "all" }); setQuery(""); afterSave(id); }} />
             </>
@@ -328,17 +367,25 @@ export function VaultScreen({ onLock, notify }: { onLock: () => void; notify: (m
                 <span className="crumb on">{selectedItem.label}</span>
               </div>
               <Detail key={`${selectedItem.id}:${rev}`} itemId={selectedItem.id} notify={notify} cats={cats}
-                onDirty={setDirty} saveRef={saveRef} onChanged={afterSave} />
+                onDirty={setDirty} saveRef={saveRef} onChanged={afterSave}
+                favorite={selectedItem.favorite} onToggleFavorite={() => toggleFav(selectedItem.id)} />
             </>
           ) : (
-            <div className="placeholder">
-              <Mark size={48} />
-              {t.detail.pick}
-            </div>
+            <VaultOverview data={data} onOpenCategory={(id) => go({ kind: "cat", id })} />
           )}
         </main>
         </>)}
-      </div>
+      </m.div>
+      )}
+      </AnimatePresence>
+      <Modal open={addingCat} onClose={() => setAddingCat(false)} label={t.catEdit.add} className="catsheet">
+        <CategoryForm sheet notify={notify} onCancel={() => setAddingCat(false)}
+          onDone={(id) => { setAddingCat(false); reload(); if (id) go({ kind: "cat", id }); }} />
+      </Modal>
+      <Modal open={choosing} onClose={() => setChoosing(false)} label={t.editor.chooseCategory} className="chsheet">
+        <CategoryChooser cats={cats} onCancel={() => setChoosing(false)}
+          onPick={(category) => { setChoosing(false); setSettingsOpen(false); setCreating({ category }); }} />
+      </Modal>
       <Dock show={!!pending}>
         <div className="confirm unsaved" role="alertdialog" aria-label={t.editor.unsaved}>
           <b>{t.editor.unsaved}</b>

@@ -255,7 +255,7 @@ pub fn index_once(state: &AppState) -> Result<bool, String> {
     if state.syncing.load(Ordering::SeqCst) {
         return Ok(false); // a sync may replace the content: the next pass redoes it
     }
-    let mut guard = state.vault();
+    let mut guard = state.vault_fresh();
     let Some(v) = guard.as_mut() else { return Ok(false) };
     if v.username != name {
         return Ok(false);

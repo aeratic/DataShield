@@ -246,3 +246,67 @@ mod vault_tests {
         assert!(!serde_json::to_string(&o).unwrap().contains("s3cret"));
     }
 }
+
+/// Timing probe over a real data dir (not run by default):
+/// `DS_BENCH_HOME=<dir> DS_BENCH_PW=<pw> cargo test -p datashield-gui bench_ -- --ignored --nocapture`
+#[cfg(test)]
+mod bench {
+    use super::*;
+    use std::time::Instant;
+
+    #[test]
+    #[ignore]
+    fn bench_real_vault_timings() {
+        let Ok(home) = std::env::var("DS_BENCH_HOME") else { return };
+        let pw = std::env::var("DS_BENCH_PW").unwrap_or_default();
+        let dir = std::path::Path::new(&home).join("UsersVaultData");
+        for name in datashield_core::vault::list_vaults(&dir) {
+            let t = Instant::now();
+            let Ok(v) = Vault::open(&dir, &name, &pw) else { continue };
+            println!("[{name}] open {:?}", t.elapsed());
+            let t = Instant::now();
+            let o = overview(&v);
+            println!("[{name}] overview {:?} ({} items, {} fav)", t.elapsed(), o.items.len(), o.items.iter().filter(|i| i.favorite).count());
+            let t = Instant::now();
+            for it in v.items() {
+                let _ = detail(it);
+            }
+            println!("[{name}] all details {:?}", t.elapsed());
+            let t = Instant::now();
+            let mut pics = 0;
+            for it in v.items() {
+                for f in &it.fields {
+                    if crate::picture::data_url(f).is_some() {
+                        pics += 1;
+                    }
+                }
+            }
+            println!("[{name}] decode {pics} pictures {:?}", t.elapsed());
+            let t = Instant::now();
+            let _ = crate::semantic::item_texts(&v, false);
+            println!("[{name}] item_texts {:?}", t.elapsed());
+            let t = Instant::now();
+            v.save().unwrap();
+            println!("[{name}] save {:?}", t.elapsed());
+        }
+    }
+}
+
+#[cfg(test)]
+mod bench_pic {
+    #[test]
+    #[ignore]
+    fn bench_big_picture_decode() {
+        use base64::Engine;
+        let img = image::RgbImage::from_fn(3000, 2400, |x, y| image::Rgb([(x % 256) as u8, (y % 256) as u8, ((x ^ y) % 256) as u8]));
+        let mut jpg = Vec::new();
+        image::DynamicImage::ImageRgb8(img).write_to(&mut std::io::Cursor::new(&mut jpg), image::ImageFormat::Jpeg).unwrap();
+        let f = datashield_core::model::ItemField {
+            key: "photo".into(), ftype: datashield_core::model::FieldType::Image, label: None,
+            value: datashield_core::model::SecretString::new(&base64::engine::general_purpose::STANDARD.encode(&jpg)), secret: false, extra: Default::default(),
+        };
+        let t = std::time::Instant::now();
+        assert!(crate::picture::data_url(&f).is_some());
+        println!("3000x2400 jpeg ({} KB) -> data url {:?}", jpg.len() / 1024, t.elapsed());
+    }
+}

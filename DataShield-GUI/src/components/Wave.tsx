@@ -116,16 +116,17 @@ export function Wave({ className }: { className?: string }) {
 
     const start = performance.now();
     let raf = 0;
-    // flashes: every 5-14 s a burst somewhere, rising in ~90 ms and fading over ~700 ms
-    let flashAt = performance.now() + 3000 + Math.random() * 5000;
+    // flashes follow the lightning: each bolt sends where it hits, the burst
+    // rises in ~90 ms and fades over ~700 ms around that point
     const flash = { x: 0.5, y: 0.5, born: -1 };
+    const onStrike = (e: Event) => {
+      const d = (e as CustomEvent<{ x: number; y: number }>).detail;
+      flash.x = d.x;
+      flash.y = 1 - d.y;
+      flash.born = performance.now();
+    };
+    window.addEventListener("ds:strike", onStrike);
     const flashLevel = (now: number) => {
-      if (now >= flashAt) {
-        flashAt = now + 5000 + Math.random() * 9000;
-        flash.x = 0.1 + Math.random() * 0.8;
-        flash.y = 0.15 + Math.random() * 0.7;
-        flash.born = now;
-      }
       if (flash.born < 0) return 0;
       const age = now - flash.born;
       if (age < 90) return age / 90;
@@ -177,6 +178,7 @@ export function Wave({ className }: { className?: string }) {
       dark.removeEventListener("change", draw);
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("ds:strike", onStrike);
     };
   }, []);
 

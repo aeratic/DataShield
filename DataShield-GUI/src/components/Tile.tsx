@@ -1,7 +1,5 @@
-import { useEffect, useState } from "react";
-import * as m from "motion/react-m";
+import { memo, useEffect, useState } from "react";
 import { api } from "../api";
-import { glide } from "../motion";
 
 // Pale monogram tile: first letter in a brand color over a 14% tint.
 // When the item has a website and the favicons setting is on, the site's
@@ -14,25 +12,51 @@ function colorFor(label: string): string {
   return PALETTE[h % PALETTE.length];
 }
 
-// One request per item per session (the Rust side also dedupes per domain).
-const icons = new Map<string, Promise<string | null>>();
+// Favicons: one request per DOMAIN per session, never blocking a render.
+// The settled URL is kept in a plain Map, so a row that mounts again (list
+// switch, search, the detail header) paints its icon in the first frame.
+const pending = new Map<string, Promise<string | null>>();
+const settled = new Map<string, string | null>();
 
-function useFavicon(itemId?: string, hasSite?: boolean): string | null {
-  const [src, setSrc] = useState<string | null>(null);
+export function siteDomain(site?: string | null): string | null {
+  if (!site) return null;
+  const s = site.trim().toLowerCase().replace(/^[a-z][a-z0-9+.-]*:\/\//, "");
+  const host = s.split(/[/?#]/)[0].split("@").pop()!.split(":")[0].replace(/^www\./, "");
+  return host || null;
+}
+
+/** Forget every icon (vault locked, favicons setting changed). */
+export function clearFavicons() {
+  pending.clear();
+  settled.clear();
+}
+
+function useFavicon(itemId?: string, site?: string | null): string | null {
+  const domain = itemId ? siteDomain(site) : null;
+  const [src, setSrc] = useState<string | null>(() => (domain ? settled.get(domain) ?? null : null));
   useEffect(() => {
-    setSrc(null);
-    if (!itemId || !hasSite) return;
-    let live = true;
-    let p = icons.get(itemId);
-    if (!p) {
-      p = api.favicon(itemId).catch(() => null);
-      icons.set(itemId, p);
+    if (!domain || !itemId) {
+      setSrc(null);
+      return;
     }
-    p.then((s) => live && setSrc(s));
+    if (settled.has(domain)) {
+      setSrc(settled.get(domain)!);
+      return;
+    }
+    let live = true;
+    let p = pending.get(domain);
+    if (!p) {
+      p = api.favicon(itemId).catch(() => null).then((u) => {
+        settled.set(domain, u);
+        return u;
+      });
+      pending.set(domain, p);
+    }
+    p.then((u) => live && setSrc(u));
     return () => {
       live = false;
     };
-  }, [itemId, hasSite]);
+  }, [domain, itemId]);
   return src;
 }
 
@@ -51,19 +75,13 @@ export function initial(label: string): string {
 }
 
 // With a favicon the icon IS the tile: same size, same radius, cover, no
-// inset; the letter fallback keeps its tinted tile. `layoutId` makes the tile
-// travel between the list row and the detail header.
-export function Tile({ label, itemId, hasSite, layoutId, radius = 10 }: { label: string; itemId?: string; hasSite?: boolean; layoutId?: string; radius?: number }) {
-  const icon = useFavicon(itemId, hasSite);
+// inset; the letter fallback keeps its tinted tile. A plain element: rows are
+// many, and a motion component per row costs on every list switch.
+export const Tile = memo(function Tile({ label, itemId, site, radius = 10 }: { label: string; itemId?: string; site?: string | null; radius?: number }) {
+  const icon = useFavicon(itemId, site);
   return (
-    <m.div
-      layoutId={layoutId}
-      transition={glide}
-      className={`tile${icon ? " fav" : ""}`}
-      style={{ ["--c" as string]: colorFor(label), borderRadius: radius }}
-      aria-hidden="true"
-    >
-      {icon ? <img src={icon} alt="" draggable={false} /> : initial(label)}
-    </m.div>
+    <div className={`tile${icon ? " fav" : ""}`} style={{ ["--c" as string]: colorFor(label), borderRadius: radius }} aria-hidden="true">
+      {icon ? <img src={icon} alt="" draggable={false} decoding="async" /> : initial(label)}
+    </div>
   );
-}
+});

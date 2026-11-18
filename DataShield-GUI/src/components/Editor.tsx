@@ -134,7 +134,7 @@ export function Editor({ item, category: initialCat, cats, notify, onDone, onCan
   return (
     <div className="card editing">
       <m.div className="head" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={ease}>
-        <Tile label={label || "?"} itemId={item?.id ?? ""} hasSite={false} radius={14} />
+        <Tile label={label || "?"} itemId={item?.id ?? ""} radius={14} />
         <div className="ed-title">
           <input ref={nameRef} className="ed-name" value={label} placeholder={t.editor.namePlaceholder} aria-label={t.editor.name}
             spellCheck={false} autoComplete="off" onChange={(e) => { setLabel(e.target.value); setError(null); }} />

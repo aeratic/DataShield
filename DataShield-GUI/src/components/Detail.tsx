@@ -7,7 +7,7 @@ import { categoryChip, errorText, fieldLabel, longDate, stamp, t } from "../stri
 import { usePrefs } from "../prefs";
 import { TechPanel } from "./ModeToggle";
 import { Reveal } from "./Reveal";
-import { IconEdit, IconStarFilled } from "./Icons";
+import { IconEdit, IconStar, IconStarFilled } from "./Icons";
 import { ease } from "../motion";
 import { Tile } from "./Tile";
 
@@ -18,8 +18,11 @@ type Notify = (msg: string) => void;
 
 // Revealed values live only in this component's state; it is keyed by item,
 // so switching item or locking unmounts it and the values are gone.
-export function Detail({ itemId, notify, cats, onChanged, onDirty, saveRef }: {
+export function Detail({ itemId, notify, cats, onChanged, onDirty, saveRef, favorite, onToggleFavorite }: {
   itemId: string; notify: Notify; cats: CategoryInfo[];
+  /** the list's flag (the one source of truth) and its toggle */
+  favorite: boolean;
+  onToggleFavorite: () => void;
   /** after a save (the item id) or a delete (null) */
   onChanged: (id: string | null) => void;
   onDirty: (dirty: boolean) => void;
@@ -53,7 +56,7 @@ export function Detail({ itemId, notify, cats, onChanged, onDirty, saveRef }: {
 
   if (editing) {
     return (
-      <Editor item={item} category={item.category} cats={cats} notify={notify} onDirty={onDirty} saveRef={saveRef}
+      <Editor item={{ ...item, favorite }} category={item.category} cats={cats} notify={notify} onDirty={onDirty} saveRef={saveRef}
         onCancel={() => setEditing(false)}
         onDone={(id) => {
           setEditing(false);
@@ -94,12 +97,12 @@ export function Detail({ itemId, notify, cats, onChanged, onDirty, saveRef }: {
   return (
     <div className="card">
       <m.div className="head" key={item.id} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={ease}>
-        <Tile label={item.label} itemId={item.id} hasSite={item.fields.some((f) => f.role === "website")} radius={14} />
+        <Tile label={item.label} itemId={item.id} site={item.fields.find((f) => f.role === "website")?.value} radius={14} />
         <div style={{ minWidth: 0 }}>
           <h1>{item.label}</h1>
           <div className="meta">
             <span className="chip">{categoryChip(item.category)}</span>
-            {item.favorite && (
+            {favorite && (
               <>
                 <span className="star"><IconStarFilled /></span>
                 {t.detail.favorite}
@@ -107,6 +110,9 @@ export function Detail({ itemId, notify, cats, onChanged, onDirty, saveRef }: {
             )}
           </div>
         </div>
+        <button className={`dstar${favorite ? " on" : ""}`} aria-pressed={favorite} title={favorite ? t.list.unstar : t.list.star} aria-label={favorite ? t.list.unstar : t.list.star} onClick={onToggleFavorite}>
+          {favorite ? <IconStarFilled /> : <IconStar />}
+        </button>
         <button className="ghost-btn" onClick={() => setEditing(true)}>
           <IconEdit /> {t.detail.edit}
         </button>

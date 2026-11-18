@@ -13,6 +13,7 @@
 mod clip;
 mod edit;
 mod favicon;
+mod fresh;
 mod memo;
 mod pairing;
 mod paths;
@@ -61,11 +62,24 @@ struct AppState {
     semantic: semantic::Semantic,
     /// A sync round is out (an index pass then leaves the vault alone).
     syncing: std::sync::atomic::AtomicBool,
+    /// The vault file's mtime when we last read or adopted it (see [`fresh`]).
+    disk_seen: Mutex<Option<std::time::SystemTime>>,
 }
 
 impl AppState {
     fn vault(&self) -> MutexGuard<'_, Option<Vault>> {
         self.vault.lock().unwrap_or_else(|p| p.into_inner())
+    }
+
+    /// The open vault, first catching up with saves another app (the TUI, a
+    /// sync from elsewhere) made to the same file.
+    fn vault_fresh(&self) -> MutexGuard<'_, Option<Vault>> {
+        let mut guard = self.vault();
+        if let Some(v) = guard.as_mut() {
+            let mut seen = self.disk_seen.lock().unwrap_or_else(|p| p.into_inner());
+            fresh::adopt_disk_changes(v, &mut seen);
+        }
+        guard
     }
 
     fn touch(&self) {
@@ -174,7 +188,11 @@ fn kdf_params(spec: Option<datashield_core::crypto::KdfSpec>) -> String {
 }
 
 fn vault_tech(dir: &std::path::Path, name: &str) -> Option<VaultTech> {
-    let path = vault::vault_path(dir, name);
+    vault_tech_at(&vault::vault_path(dir, name))
+}
+
+fn vault_tech_at(path: &std::path::Path) -> Option<VaultTech> {
+    let path = path.to_path_buf();
     let h = vault::header_tech(&path)?;
     let meta = std::fs::metadata(&path).ok()?;
     let modified = meta
@@ -228,6 +246,7 @@ async fn unlock(app: AppHandle, state: State<'_, AppState>, name: String, passwo
         Ok(v) => {
             recent::record(&dir, &name, v.items().len());
             state.clip.wipe_now();
+            *state.disk_seen.lock().unwrap_or_else(|p| p.into_inner()) = fresh::stamp(&v);
             *state.vault() = Some(v);
             state.touch();
             after_open(&app, &state);
@@ -250,15 +269,32 @@ fn heartbeat(state: State<'_, AppState>) {
 }
 
 #[tauri::command]
-fn vault_overview(state: State<'_, AppState>) -> Result<view::Overview, String> {
+async fn vault_overview(state: State<'_, AppState>) -> Result<VaultOverview, String> {
     state.touch();
-    let guard = state.vault();
-    let vault = guard.as_ref().ok_or(err::LOCKED)?;
-    Ok(view::overview(vault))
+    let (base, path) = {
+        let guard = state.vault_fresh();
+        let vault = guard.as_ref().ok_or(err::LOCKED)?;
+        (view::overview(vault), vault.path.clone())
+    };
+    let tech = vault_tech_at(&path);
+    Ok(VaultOverview { modified: tech.as_ref().and_then(|t| t.modified), base, location: "local", tech })
+}
+
+/// The list payload plus what the vault overview pane shows about the file.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct VaultOverview {
+    #[serde(flatten)]
+    base: view::Overview,
+    #[serde(rename = "where")]
+    location: &'static str,
+    /// Unix seconds of the vault file's last write.
+    modified: Option<u64>,
+    tech: Option<VaultTech>,
 }
 
 #[tauri::command]
-fn item_detail(state: State<'_, AppState>, id: String) -> Result<view::ItemDetail, String> {
+async fn item_detail(state: State<'_, AppState>, id: String) -> Result<view::ItemDetail, String> {
     with_item(&state, &id, |item| Ok(view::detail(item)))
 }
 
@@ -336,17 +372,20 @@ async fn favicon(state: State<'_, AppState>, id: String) -> Result<Option<String
 /// the long side). Never part of the detail payload.
 #[tauri::command]
 async fn image_field(state: State<'_, AppState>, item_id: String, field_index: usize) -> Result<Option<String>, String> {
-    with_item(&state, &item_id, |item| {
+    // copy the field out and decode with the vault FREE: a large photo takes
+    // a while, and holding the lock meanwhile froze every other command
+    let field = with_item(&state, &item_id, |item| {
         let f = item.fields.get(field_index).ok_or(err::NOT_FOUND)?;
-        Ok(picture::data_url(f))
-    })
+        Ok(model::ItemField { key: f.key.clone(), ftype: f.ftype.clone(), label: None, value: model::SecretString::new(f.value.as_str()), secret: f.secret, extra: Default::default() })
+    })?;
+    tauri::async_runtime::spawn_blocking(move || picture::data_url(&field)).await.map_err(|e| e.to_string())
 }
 
 // ------------------------------------------------------------ editing
 
 fn with_vault_mut<T>(state: &AppState, f: impl FnOnce(&mut Vault) -> Result<T, String>) -> Result<T, String> {
     state.touch();
-    let mut guard = state.vault();
+    let mut guard = state.vault_fresh();
     let vault = guard.as_mut().ok_or(err::LOCKED)?;
     f(vault)
 }
@@ -385,7 +424,7 @@ fn set_favorite(state: State<'_, AppState>, id: String, on: bool) -> Result<bool
 }
 
 #[tauri::command]
-fn categories(state: State<'_, AppState>) -> Result<Vec<edit::CategoryInfo>, String> {
+async fn categories(state: State<'_, AppState>) -> Result<Vec<edit::CategoryInfo>, String> {
     with_vault_mut(&state, |v| Ok(edit::categories(v)))
 }
 
@@ -623,7 +662,7 @@ fn after_change(app: &AppHandle, state: &AppState) {
 }
 
 #[tauri::command]
-fn memo_thread(state: State<'_, AppState>) -> Result<Vec<memo::MemoView>, String> {
+async fn memo_thread(state: State<'_, AppState>) -> Result<Vec<memo::MemoView>, String> {
     state.touch();
     let guard = state.vault();
     Ok(memo::thread(guard.as_ref().ok_or(err::LOCKED)?))
@@ -864,6 +903,7 @@ pub fn run() {
         last_activity: Mutex::new(Instant::now()),
         staged: Mutex::new(Default::default()),
         picked_vault: Mutex::new(None),
+        disk_seen: Mutex::new(None),
         semantic: semantic::Semantic::new(models),
         syncing: std::sync::atomic::AtomicBool::new(false),
     };

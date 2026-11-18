@@ -1,6 +1,6 @@
 // The only door to the Rust side. Payloads carry non-secret values; a secret
 // arrives only from revealField (to show it) and never from anything else.
-import { invoke } from "@tauri-apps/api/core";
+import { invoke as rawInvoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 export type ItemSummary = {
@@ -12,7 +12,11 @@ export type ItemSummary = {
   favorite: boolean;
 };
 export type CategoryCount = { id: string; name: string | null; count: number; custom: boolean; icon: string | null };
-export type Overview = { name: string; categories: CategoryCount[]; items: ItemSummary[] };
+export type Overview = {
+  name: string; categories: CategoryCount[]; items: ItemSummary[];
+  /** where the vault lives, unix seconds of its last write, file facts (developer) */
+  where: VaultWhere; modified: number | null; tech: VaultTech | null;
+};
 export type FieldRole = "username" | "password" | "totp" | "website" | "notes" | "other";
 export type FieldView = {
   index: number;
@@ -155,6 +159,20 @@ type Api = {
   browserInfo(): Promise<BrowserInfo>;
   openStore(): Promise<void>;
 };
+
+// Development builds log every round trip slower than 30 ms, with its
+// command name (never its arguments), to spot what makes the app wait.
+const invoke: typeof rawInvoke = import.meta.env.DEV
+  ? (async (cmd: string, args?: Record<string, unknown>) => {
+      const t0 = performance.now();
+      try {
+        return await rawInvoke(cmd, args);
+      } finally {
+        const ms = performance.now() - t0;
+        if (ms > 30) console.debug(`[ipc] ${cmd} ${ms.toFixed(1)} ms`);
+      }
+    }) as typeof rawInvoke
+  : rawInvoke;
 
 const tauriApi: Api = {
   listVaults: () => invoke<{ vaults: VaultCard[] }>("list_vaults").then((r) => r.vaults),

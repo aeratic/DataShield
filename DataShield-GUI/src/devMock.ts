@@ -60,6 +60,9 @@ function overviewNow(): Overview {
       subtitle: d.fields.find((x) => x.value && x.role !== "notes")?.value ?? null,
       website: d.fields.find((x) => x.role === "website")?.value ?? null,
     })).sort((a, b) => a.label.localeCompare(b.label)),
+    where: "local",
+    modified: Math.floor(Date.now() / 1000) - 3 * 3600,
+    tech: { algorithm: "AES-256-GCM", kdf: "Argon2id", kdfParams: "m=64 MiB · t=3 · p=1", version: 4, size: 9852, modified: Math.floor(Date.now() / 1000) - 3 * 3600, path: `~/Library/Application Support/DataShield/UsersVaultData/${openName}.vault` },
   };
 }
 

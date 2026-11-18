@@ -8,8 +8,10 @@ import { ease } from "../motion";
 type Notify = (m: string) => void;
 
 /** Sidebar form for a new custom category (or renaming one). */
-export function CategoryForm({ notify, onDone, onCancel, edit }: {
+export function CategoryForm({ notify, onDone, onCancel, edit, sheet }: {
   notify: Notify; onDone: (id: string | null) => void; onCancel: () => void; edit?: CategoryCount;
+  /** inside the New category popup: a title, larger icons in one row */
+  sheet?: boolean;
 }) {
   const [name, setName] = useState(edit?.name ?? "");
   const [icon, setIcon] = useState<string>(edit?.icon ?? "folder");
@@ -30,9 +32,11 @@ export function CategoryForm({ notify, onDone, onCancel, edit }: {
     }
   };
   return (
-    <m.div className="catform" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} transition={ease}>
+    <m.div className={`catform${sheet ? " in-sheet" : ""}`} initial={sheet ? false : { opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} transition={ease}>
+      {sheet && <div className="modal-head"><h2>{t.catEdit.add}</h2></div>}
       <input className={`ed-in sm${error ? " err" : ""}`} value={name} placeholder={t.catEdit.name} aria-label={t.catEdit.name} autoFocus spellCheck={false}
         onChange={(e) => { setName(e.target.value); setError(null); }} onKeyDown={(e) => e.key === "Enter" && submit()} />
+      {sheet && <div className="key">{t.catEdit.icon}</div>}
       <div className="catform-icons" role="radiogroup" aria-label={t.catEdit.icon}>
         {CUSTOM_ICONS.map((i) => (
           <button key={i} type="button" role="radio" aria-checked={icon === i} aria-label={i} title={i} className={`ibtn${icon === i ? " on" : ""}`} onClick={() => setIcon(i)}>

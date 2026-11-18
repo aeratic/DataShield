@@ -5,3 +5,9 @@ members = ["DataShield-Core", "DataShield-TUI", "DataShield-GUI/src-tauri"]
 [profile.release]
 lto = true
 strip = true
+
+# Debug builds (`tauri dev`, `cargo run`): optimise the dependencies only, so
+# the KDF, AES and image decoding run at near-release speed while the
+# workspace crates keep fast incremental builds.
+[profile.dev.package."*"]
+opt-level = 3

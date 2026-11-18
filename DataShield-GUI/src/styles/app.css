@@ -771,3 +771,81 @@ body { font: var(--t-body); }
 .plans-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 4px; }
 .plans-foot .pill { display: inline-flex; align-items: center; text-decoration: none; flex: none; }
 .sheet-wrap.m { will-change: opacity; }
+
+/* ---------- access v5: embrace aura, pixel handoff wipe ---------- */
+.access .embrace { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; z-index: 2; }
+/* on unlock the wave and the bolts stay: the pixel wipe covers them */
+.access.leaving .wave { opacity: 1; }
+.access.leaving .bolts { opacity: .9; }
+.pixwipe { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; pointer-events: none; z-index: 19; visibility: hidden; }
+.pixwipe.on { visibility: visible; pointer-events: auto; }
+
+/* ---------- vault screen p5: modal sheet, row star, overview, settings screen ---------- */
+/* Modal: night veil + one raised surface (r18), glide in / out */
+.modal-veil { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 48px 24px 24px; background: color-mix(in srgb, var(--night) 46%, transparent); overflow-y: auto; }
+.modal { width: 460px; max-width: 100%; padding: 24px; border-radius: var(--r-panel); background: var(--bg-surface); box-shadow: var(--shadow-window); display: grid; gap: 14px; corner-shape: squircle; }
+.modal .modal-head h2, .modal h1 { margin: 0; font: var(--t-title); letter-spacing: -.02em; }
+.modal .key { margin: 0; }
+.modal.chsheet { width: 640px; padding: 22px 24px 24px; }
+.modal.chsheet .card.chooser { padding: 0; margin: 0; max-width: none; }
+.modal.chsheet .ch-grid { margin-top: 16px; }
+.catform.in-sheet { padding: 0; gap: 12px; }
+.catform.in-sheet .ed-in { height: 40px; }
+.catform.in-sheet .catform-icons { grid-template-columns: repeat(8, 1fr); gap: 4px; }
+.catform.in-sheet .catform-icons .ibtn { height: 40px; border-radius: var(--r-row); }
+.catform.in-sheet .catform-btns { margin-top: 4px; }
+
+/* rows: a star on hover, toggled in place without opening the item */
+.rw { position: relative; flex: none; }
+.rw > .r { width: 100%; }
+.rstar { position: absolute; right: 8px; top: 50%; translate: 0 -50%; width: 30px; height: 30px; display: grid; place-items: center; border-radius: var(--r-ctl); color: var(--fg-3); background: var(--bg-window); opacity: 0; pointer-events: none; transition: opacity var(--dur-tap) var(--ease), color var(--dur-tap) var(--ease), background var(--dur-tap) var(--ease); }
+.rw:hover .rstar, .rstar:focus-visible { opacity: 1; pointer-events: auto; }
+.rw:hover .r .chip, .rw:hover .r .rmeta { opacity: 0; }
+.rw:hover .rstar { background: var(--row-hover); }
+.rstar:hover { color: var(--fg); }
+.rstar[aria-pressed="true"] { color: var(--star); }
+.rstar:active { transform: scale(.94); }
+.r .chip, .r .rmeta { transition: opacity var(--dur-tap) var(--ease); }
+
+/* detail header star */
+.dstar { margin-left: auto; align-self: flex-start; width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--r-ctl); color: var(--fg-3); flex: none; transition: color var(--dur-tap) var(--ease), background var(--dur-tap) var(--ease); }
+.dstar:hover { background: var(--hover); color: var(--fg); }
+.dstar.on { color: var(--star); }
+.dstar:active { transform: scale(.94); }
+.dstar + .ghost-btn { margin-left: 4px; }
+
+/* sidebar header: the vault name and where it lives */
+.vault b { flex: 1; min-width: 0; }
+.vwhere { display: grid; place-items: center; color: var(--fg-3); flex: none; }
+
+/* list header: title + New, then the search */
+.lh .lrow + .search { margin-top: -2px; }
+
+/* vault overview: the detail pane before anything is picked */
+.ovw { padding-top: 34px; }
+.ovw-head { display: flex; align-items: center; gap: 16px; }
+.av.lg { width: 52px; height: 52px; border-radius: var(--r-card); font: 900 22px/1 var(--sans); }
+.ovw-head h1 { margin: 2px 0 0; font: var(--t-title); letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ovw-head .key { margin: 0; }
+.ovw-head p { margin: 4px 0 0; display: flex; align-items: center; gap: 6px; font: var(--t-small); color: var(--fg-3); }
+.ovw-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 26px 0 6px; padding: 14px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.ovw-stats > div { padding: 0 4px; }
+.ovw-stats > div + div { padding-left: 16px; border-left: 1px solid var(--line); }
+.ovw-stats dt { font: var(--t-label); letter-spacing: .16em; text-transform: uppercase; color: var(--fg-3); }
+.ovw-stats dd { margin: 6px 0 0; font: 800 24px/1.1 var(--sans); letter-spacing: -.02em; color: var(--fg); }
+.ovw-stats dd.sm { font: var(--t-body-strong); padding-top: 6px; }
+.ovw-cats { display: flex; flex-wrap: wrap; gap: 6px; }
+.ovw-chip { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 10px 0 8px; border-radius: var(--r-pill); box-shadow: inset 0 0 0 1px var(--line-2); font: 600 12.5px/1 var(--sans); color: var(--fg-2); transition: box-shadow var(--dur-tap) var(--ease), background var(--dur-tap) var(--ease), color var(--dur-tap) var(--ease); }
+.ovw-chip svg { width: 15px; height: 15px; }
+.ovw-chip .c { font: var(--t-mono-xs); color: var(--fg-3); }
+.ovw-chip:hover { box-shadow: inset 0 0 0 1px var(--fg); background: var(--hover); color: var(--fg); }
+.ovw-chip:active { transform: scale(.98); }
+.ovw-hint { margin: 22px 0 0; font: var(--t-small); color: var(--fg-3); }
+
+/* settings: their own screen, full window, a top bar with Back + title */
+.setwin { height: 100%; background: var(--bg-window); display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.setbar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 64px; padding: 22px 24px 0; }
+.setbar .aback { justify-self: start; }
+.setbar h1 { margin: 0; font: var(--t-heading); letter-spacing: -.01em; }
+.setbody { overflow-y: auto; min-height: 0; display: flex; flex-direction: column; padding: 0 24px 32px; }
+.setbody .settings { padding-top: 8px; }

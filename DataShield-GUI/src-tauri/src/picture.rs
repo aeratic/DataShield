@@ -36,12 +36,23 @@ pub fn data_url(field: &ItemField) -> Option<String> {
         wipe(img);
         return Some(format!("data:{mime};base64,{}", B64.encode(&bytes[..])));
     }
-    let small = if fits { img.to_rgba8() } else { img.resize(MAX_SIDE, MAX_SIDE, image::imageops::FilterType::Triangle).to_rgba8() };
+    // `thumbnail` (box filter) is several times faster than a Triangle
+    // resize and looks the same at this reduction
+    let small = if fits { img.to_rgba8() } else { img.thumbnail(MAX_SIDE, MAX_SIDE).to_rgba8() };
     wipe(img);
-    let mut png = Zeroizing::new(Vec::new());
-    let ok = small.write_to(&mut std::io::Cursor::new(&mut *png), image::ImageFormat::Png).is_ok();
+    let mut out = Zeroizing::new(Vec::new());
+    // a photo stays a JPEG (an RGBA PNG of a large photo is slow to encode)
+    let (fmt, mime) = if format == image::ImageFormat::Jpeg { (image::ImageFormat::Jpeg, "image/jpeg") } else { (image::ImageFormat::Png, "image/png") };
+    let ok = if fmt == image::ImageFormat::Jpeg {
+        let rgb = image::DynamicImage::ImageRgba8(small.clone()).to_rgb8();
+        let r = rgb.write_to(&mut std::io::Cursor::new(&mut *out), fmt).is_ok();
+        rgb.into_raw().zeroize();
+        r
+    } else {
+        small.write_to(&mut std::io::Cursor::new(&mut *out), fmt).is_ok()
+    };
     small.into_raw().zeroize();
-    ok.then(|| format!("data:image/png;base64,{}", B64.encode(&png[..])))
+    ok.then(|| format!("data:{mime};base64,{}", B64.encode(&out[..])))
 }
 
 /// Overwrites a decoded pixel buffer before it is freed.

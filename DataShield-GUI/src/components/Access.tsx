@@ -1,10 +1,11 @@
 import { Wave } from "./Wave";
 import { Lightning } from "./Lightning";
+import { Embrace } from "./Embrace";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { AnimatePresence, animate, useReducedMotionConfig, type Transition } from "motion/react";
 import * as m from "motion/react-m";
 import { api, type VaultCard } from "../api";
-import { ease, glide, morph, reduced, shake, drift } from "../motion";
+import { ease, glide, reduced, shake, drift } from "../motion";
 import { bytes, errorText, openedText, shortWhen, stamp, t } from "../strings";
 import { usePrefs } from "../prefs";
 import { ModeToggle, TechPanel } from "./ModeToggle";
@@ -39,7 +40,8 @@ function targets(n: number, sel: number | null, w: number): Target[] {
   });
 }
 
-export function Access({ onUnlocked }: { onUnlocked: (name: string) => void }) {
+/** `from` is the chosen card's box, where the pixel wipe to the vault starts */
+export function Access({ onUnlocked }: { onUnlocked: (name: string, from: DOMRect | null) => void }) {
   const reduce = !!useReducedMotionConfig();
   const { dev } = usePrefs();
   const [vaults, setVaults] = useState<VaultCard[] | null>(null);
@@ -143,7 +145,7 @@ export function Access({ onUnlocked }: { onUnlocked: (name: string) => void }) {
       await api.unlock(name, input.value);
       input.value = "";
       setLeaving(true);
-      setTimeout(() => onUnlocked(name), reduce ? 160 : 420);
+      onUnlocked(name, bodies.current[sel]?.getBoundingClientRect() ?? null);
     } catch (err) {
       input.value = "";
       setBusy(false);
@@ -155,7 +157,7 @@ export function Access({ onUnlocked }: { onUnlocked: (name: string) => void }) {
 
   function enter(name: string) {
     setLeaving(true);
-    setTimeout(() => onUnlocked(name), reduce ? 160 : 420);
+    onUnlocked(name, null);
   }
 
   async function openFile() {
@@ -177,6 +179,7 @@ export function Access({ onUnlocked }: { onUnlocked: (name: string) => void }) {
       <Wave className="wave" />
       <Lightning className="bolts" />
       <div className="vignette" />
+      <Embrace className="embrace" target={sel !== null ? bodies.current[sel] ?? null : null} on={sel !== null && !sheet} />
       <div className="brand" aria-label={t.appName}>
         <Mark size={30} />
         <small className="byline">by AERATIC</small>
@@ -188,12 +191,9 @@ export function Access({ onUnlocked }: { onUnlocked: (name: string) => void }) {
 
       {list.map((v, i) => {
         const chosen = sel === i;
-        const target = leaving && chosen ? { ...tg[i], scale: 1.06, opacity: 0 } : tg[i];
-        const transition: Transition = reduce
-          ? reduced
-          : leaving && chosen
-            ? { default: morph, opacity: { duration: 0.38, ease: "easeOut" } }
-            : { default: glide, opacity: fade };
+        // on unlock the card stays put: the pixel wipe takes it from there
+        const target = tg[i];
+        const transition: Transition = reduce ? reduced : { default: glide, opacity: fade };
         const color = vaultColor(v.name);
         return (
           <m.div

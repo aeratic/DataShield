@@ -11,7 +11,11 @@ type Notify = (msg: string) => void;
 // The settings page, inside the vault screen. It edits the TUI's
 // settings.toml (shared) and gui.toml (desktop only); every change is saved
 // at once. Developer rows appear only in Developer mode.
-export function SettingsPage({ notify, vault, onBack }: { notify: Notify; vault: string; onBack: () => void }) {
+export function SettingsPage({ notify, vault, onBack, screen }: {
+  notify: Notify; vault: string; onBack: () => void;
+  /** on its own screen: the top bar carries the title and Back */
+  screen?: boolean;
+}) {
   const { prefs, dev, setGui, setSetting } = usePrefs();
   const [status, setStatus] = useState<DevStatus | null>(null);
 
@@ -29,7 +33,7 @@ export function SettingsPage({ notify, vault, onBack }: { notify: Notify; vault:
     <div className="settings">
       <div className="st-head">
         <div>
-          <h1>{t.settings.title}</h1>
+          {!screen && <h1>{t.settings.title}</h1>}
           <p>{t.settings.tuiNote}</p>
         </div>
         <ModeToggle />
@@ -139,10 +143,12 @@ export function SettingsPage({ notify, vault, onBack }: { notify: Notify; vault:
         </Row>
       </Group>
 
-      <button className="aback st-back" onClick={onBack}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
-        {t.settings.back}
-      </button>
+      {!screen && (
+        <button className="aback st-back" onClick={onBack}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+          {t.settings.back}
+        </button>
+      )}
     </div>
   );
 }
