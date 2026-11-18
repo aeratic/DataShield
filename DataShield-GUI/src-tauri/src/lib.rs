@@ -141,6 +141,9 @@ struct VaultCard {
     sync: bool,
     /// RFC 3339 of the last successful sync, from the sidecar.
     last_synced: Option<String>,
+    /// Where the vault lives: "local" today; "cloud" and "org" later.
+    #[serde(rename = "where")]
+    location: &'static str,
 }
 
 #[derive(Serialize)]
@@ -205,6 +208,7 @@ fn list_vaults(state: State<'_, AppState>) -> Result<VaultList, String> {
                 tech: vault_tech(dir, &name),
                 sync: sc.is_some(),
                 last_synced: sc.and_then(|c| c.last_synced),
+                location: "local",
                 name,
             }
         })

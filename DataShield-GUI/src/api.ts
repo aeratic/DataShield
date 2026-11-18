@@ -45,7 +45,10 @@ export type VaultCard = {
   name: string; items: number | null; lastOpened: number | null; tech: VaultTech | null;
   /** SSH sync configured, and the RFC 3339 of its last success */
   sync: boolean; lastSynced: string | null;
+  /** where the vault lives: on this computer, in an Aeratic account, in an organization */
+  where: VaultWhere;
 };
+export type VaultWhere = "local" | "cloud" | "org";
 /** One Memorandum message. A photo carries metadata only; its picture comes from memoImage. */
 export type MemoMessage = {
   id: string; ts: string; text: string;

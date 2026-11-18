@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LazyMotion, MotionConfig, domMax } from "motion/react";
+import { Dock, useLast } from "./components/Reveal";
+import { ease, glide } from "./motion";
 import * as m from "motion/react-m";
 import { api } from "./api";
 import { Access } from "./components/Access";
@@ -24,6 +26,7 @@ function Shell() {
   const [confirmExit, setConfirmExit] = useState(false);
   const [open, setOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const toastShown = useLast(toast);
   const toastTimer = useRef<number>();
   const lastBeat = useRef(0);
 
@@ -77,14 +80,18 @@ function Shell() {
         ) : (
           <Access onUnlocked={() => setOpen(true)} />
         )}
-        {toast && <div className="toast" role="status">{toast}</div>}
-        {confirmExit && (
+        <Dock show={!!toast}>
+          <m.div className="toast" role="status" layout transition={{ layout: glide }}>
+            <m.span key={toastShown ?? ""} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={ease}>{toastShown}</m.span>
+          </m.div>
+        </Dock>
+        <Dock show={confirmExit} z={25}>
           <div className="confirm" role="alertdialog" aria-label={t.settings.confirmTitle}>
             <b>{t.settings.confirmTitle}</b>
             <button className="pill" onClick={() => setConfirmExit(false)}>{t.settings.confirmCancel}</button>
             <button className="pill solid" onClick={() => api.quit().catch((e) => notify(errorText(e)))}>{t.settings.confirmClose}</button>
           </div>
-        )}
+        </Dock>
       </MotionConfig>
     </LazyMotion>
   );

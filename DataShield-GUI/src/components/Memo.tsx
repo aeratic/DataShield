@@ -4,6 +4,7 @@ import { api, type Hit, type MemoMessage, type PickedImage, type RagView } from 
 import { usePrefs } from "../prefs";
 import { bytes, errorText, stamp, t } from "../strings";
 import { RagGate } from "./Semantic";
+import { Reveal, useLast } from "./Reveal";
 import { IconSearch } from "./Icons";
 
 type Notify = (m: string) => void;
@@ -28,6 +29,7 @@ export function MemoPane({ notify, rag, setRag }: { notify: Notify; rag: RagView
   const [msgs, setMsgs] = useState<MemoMessage[] | null>(null);
   const [text, setText] = useState("");
   const [pic, setPic] = useState<PickedImage | null>(null);
+  const shownPic = useLast(pic);
   const [caption, setCaption] = useState("");
   const [sending, setSending] = useState(false);
   const [query, setQuery] = useState("");
@@ -138,7 +140,7 @@ export function MemoPane({ notify, rag, setRag }: { notify: Notify; rag: RagView
         </label>
       </div>
 
-      {byMeaning && <RagGate rag={rag} setRag={setRag} scope="memo" notify={notify} />}
+      <Reveal show={byMeaning} className="memo-gate"><RagGate rag={rag} setRag={setRag} scope="memo" notify={notify} /></Reveal>
 
       {hits !== null || (query.trim() && searching) ? (
         <div className="memo-hits">
@@ -182,18 +184,18 @@ export function MemoPane({ notify, rag, setRag }: { notify: Notify; rag: RagView
       )}
 
       <div className="composer">
-        {pic && (
+        <Reveal show={!!pic}>{shownPic && (
           <div className="attach">
-            {pic.preview && <img src={pic.preview} alt="" />}
+            {shownPic.preview && <img src={shownPic.preview} alt="" />}
             <div className="attach-t">
-              <span className="ragmeta">{t.memo.pictureOf(pic.mime, bytes(pic.bytes))}</span>
+              <span className="ragmeta">{t.memo.pictureOf(shownPic.mime, bytes(shownPic.bytes))}</span>
               <input value={caption} onChange={(e) => setCaption(e.target.value)} placeholder={t.memo.caption} spellCheck={false} />
             </div>
             <button className="ibtn" title={t.memo.removeAttach} aria-label={t.memo.removeAttach} onClick={() => { setPic(null); setCaption(""); }}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
             </button>
           </div>
-        )}
+        )}</Reveal>
         <div className="cbox">
           <button className="ibtn" title={t.memo.attach} aria-label={t.memo.attach} onClick={() => api.pickImage().then((p) => p && setPic(p), (e) => notify(errorText(e)))}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3" /><circle cx="9" cy="10" r="1.6" /><path d="m21 16-5-5-8 8" /></svg>

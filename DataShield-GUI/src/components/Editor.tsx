@@ -5,7 +5,9 @@ import { api, type CategoryInfo, type Draft, type ItemDetail, type PickedImage }
 import { bytes, categoryName, errorText, fieldLabel, t } from "../strings";
 import { CategoryIcon, IconDice, IconDrag, IconEye, IconImage, IconPlus, IconStar, IconStarFilled, IconX } from "./Icons";
 import { Tile } from "./Tile";
-import { ease } from "../motion";
+import { ease, glide } from "../motion";
+import { AutoHeight, Reveal, useLast } from "./Reveal";
+import { AnimatePresence } from "motion/react";
 
 // The item editor: the detail pane's rows turn into inputs in place.
 //
@@ -69,6 +71,7 @@ export function Editor({ item, category: initialCat, cats, notify, onDone, onCan
   const [rows, setRows] = useState<Row[]>(() => rowsOf(item, cats.find((c) => c.id === initialCat)));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const lastError = useLast(error);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const initial = useRef(snapshot(label, category, favorite, rows));
   const dirty = snapshot(label, category, favorite, rows) !== initial.current;
@@ -162,14 +165,16 @@ export function Editor({ item, category: initialCat, cats, notify, onDone, onCan
           <button className="pill solid" onClick={save} disabled={busy || (!dirty && !!item)}>{busy ? t.editor.saving : t.editor.save}</button>
         </div>
       </m.div>
-      {error && <div className="ed-err" role="alert">{error}</div>}
+      <Reveal show={!!error}><div className="ed-err" role="alert">{lastError}</div></Reveal>
 
       <div className="sec">
         <m.Reorder.Group as="div" axis="y" values={rows} onReorder={setRows} className="grp ed-rows">
+          <AnimatePresence initial={false}>
           {rows.map((r) => (
             <EditRow key={r.uid} row={r} itemId={item?.id ?? null} notify={notify}
               onChange={(p) => patch(r.uid, p)} onRemove={() => setRows((rs) => rs.filter((x) => x.uid !== r.uid))} />
           ))}
+          </AnimatePresence>
         </m.Reorder.Group>
         <AddField onAdd={(kind, lab) => setRows((rs) => [...rs, {
           uid: uid(), orig: null, key: null, kind, label: lab, value: "", secret: SECRET_KINDS.includes(kind), image: null, shown: false,
@@ -249,7 +254,9 @@ function EditRow({ row, itemId, notify, onChange, onRemove }: {
   }
 
   return (
-    <m.Reorder.Item as="div" value={row} dragListener={false} dragControls={controls} className="f ed-row" layout="position">
+    <m.Reorder.Item as="div" value={row} dragListener={false} dragControls={controls} className="f ed-row" layout="position"
+      initial={{ height: 0, opacity: 0, paddingTop: 0, paddingBottom: 0 }} animate={{ height: "auto", opacity: 1, paddingTop: 12, paddingBottom: 12 }} exit={{ height: 0, opacity: 0, paddingTop: 0, paddingBottom: 0 }}
+      transition={{ height: glide, paddingTop: glide, paddingBottom: glide, opacity: ease, layout: glide }} style={{ overflow: "clip" }}>
       <button type="button" className="ed-handle" aria-label={t.editor.dragField} title={t.editor.dragField} onPointerDown={(e) => controls.start(e)}>
         <IconDrag />
       </button>
@@ -257,7 +264,7 @@ function EditRow({ row, itemId, notify, onChange, onRemove }: {
         <input className="ed-lab" value={row.label} placeholder={defaultName} aria-label={t.editor.labelPlaceholder} spellCheck={false}
           onChange={(e) => onChange({ label: e.target.value })} />
         {control}
-        {gen && <Generator onUse={(v) => { onChange({ value: v, shown: true }); setGen(false); }} onClose={() => setGen(false)} notify={notify} />}
+        <Reveal show={gen} className="ed-genwrap"><Generator onUse={(v) => { onChange({ value: v, shown: true }); setGen(false); }} onClose={() => setGen(false)} notify={notify} /></Reveal>
       </div>
       <div className="act ed-act">
         {row.secret && row.kind !== "image" && row.kind !== "note" && !(row.kind === "totp" && row.value === null) && (
@@ -309,17 +316,16 @@ function AddField({ onAdd }: { onAdd: (kind: string, label: string) => void }) {
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState("text");
   const [label, setLabel] = useState("");
-  if (!open) {
-    return (
-      <button type="button" className="ed-add" onClick={() => setOpen(true)}><IconPlus />{t.editor.addField}</button>
-    );
-  }
   const add = () => {
     onAdd(kind, label.trim() || (t.editor.kinds[kind] ?? kind));
     setLabel("");
     setOpen(false);
   };
   return (
+    <AutoHeight className="ed-addbox">
+    {!open ? (
+      <button type="button" className="ed-add" onClick={() => setOpen(true)}><IconPlus />{t.editor.addField}</button>
+    ) : (
     <m.div className="ed-addform" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} transition={ease}>
       <span className="st-select">
         <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label={t.editor.category}>
@@ -332,6 +338,8 @@ function AddField({ onAdd }: { onAdd: (kind: string, label: string) => void }) {
       <button type="button" className="pill solid" onClick={add}>{t.editor.addFieldOf}</button>
       <button type="button" className="ibtn" aria-label={t.editor.cancel} title={t.editor.cancel} onClick={() => setOpen(false)}><IconX /></button>
     </m.div>
+    )}
+    </AutoHeight>
   );
 }
 

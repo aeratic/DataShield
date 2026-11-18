@@ -156,9 +156,9 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export const devMock = {
   listVaults: async (): Promise<VaultCard[]> => [
-    { name: "Demo", items: 6, lastOpened: Math.floor(Date.now() / 1000) - 86400, tech: tech("Demo", "AES-256-GCM", "Argon2id", "m=64 MiB · t=3 · p=1", 5321), sync: !!syncs.Demo, lastSynced: syncs.Demo?.lastSynced ?? null },
-    { name: "Aeratic", items: 58, lastOpened: Math.floor(Date.now() / 1000) - 600, tech: tech("Aeratic", "XChaCha20-Poly1305", "scrypt", "N=2^15 · r=8 · p=1", 48211), sync: !!syncs.Aeratic, lastSynced: syncs.Aeratic?.lastSynced ?? null },
-    { name: "Famiglia", items: null, lastOpened: null, tech: tech("Famiglia", "AES-256-GCM-SIV", "PBKDF2-SHA256", "600000 iterations", 2210), sync: false, lastSynced: null },
+    { name: "Demo", items: 6, lastOpened: Math.floor(Date.now() / 1000) - 86400, tech: tech("Demo", "AES-256-GCM", "Argon2id", "m=64 MiB · t=3 · p=1", 5321), sync: !!syncs.Demo, lastSynced: syncs.Demo?.lastSynced ?? null, where: "local" },
+    { name: "Aeratic", items: 58, lastOpened: Math.floor(Date.now() / 1000) - 600, tech: tech("Aeratic", "XChaCha20-Poly1305", "scrypt", "N=2^15 · r=8 · p=1", 48211), sync: !!syncs.Aeratic, lastSynced: syncs.Aeratic?.lastSynced ?? null, where: "local" },
+    { name: "Famiglia", items: null, lastOpened: null, tech: tech("Famiglia", "AES-256-GCM-SIV", "PBKDF2-SHA256", "600000 iterations", 2210), sync: false, lastSynced: null, where: "local" },
     ...extraVaults,
   ],
   unlock: async (n: string, p: string) => { await wait(300); if (p !== "demo") throw "wrong_password"; open = true; openName = n; },
@@ -228,7 +228,7 @@ export const devMock = {
     if (["Demo", "Aeratic", "Famiglia", ...extraVaults.map((x) => x.name)].includes(v.name.trim())) throw "vault_exists";
     if (v.password.length < 8) throw "password_too_short";
     if (v.password !== v.confirm) throw "password_mismatch";
-    extraVaults.push({ name: v.name.trim(), items: 0, lastOpened: Math.floor(Date.now() / 1000), tech: tech(v.name, v.algorithm ?? "AES-256-GCM", v.kdf ?? "Argon2id", "", 412), sync: false, lastSynced: null });
+    extraVaults.push({ name: v.name.trim(), items: 0, lastOpened: Math.floor(Date.now() / 1000), tech: tech(v.name, v.algorithm ?? "AES-256-GCM", v.kdf ?? "Argon2id", "", 412), sync: false, lastSynced: null, where: "local" });
     open = true; openName = v.name.trim();
   },
   changePassword: async (current: string, next: string, confirm: string) => {

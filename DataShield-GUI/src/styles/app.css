@@ -722,3 +722,52 @@ body { font: var(--t-body); }
 .vtech { margin-top: 12px; }
 .vtechwrap:not(.on) .vtech { opacity: 0; transition: opacity .2s var(--ease); }
 .vtechwrap.on .vtech { opacity: 1; transition: opacity .3s var(--ease) .15s; }
+
+/* ---------- every size change animates (Reveal / AutoHeight) ---------- */
+.reveal { overflow: hidden; }
+.autoh { overflow: hidden; }
+.autoh > div { display: flow-root; }
+.st-rev > .st-row, .reveal > .st-row:first-child { border-top: 1px solid var(--line); }
+.reveal + .st-row { border-top: 1px solid var(--line); }
+.pwbox .pill { margin: 1px; }
+.dock { position: fixed; left: 50%; bottom: 34px; translate: -50% 0; z-index: 20; pointer-events: auto; }
+.dock > .toast, .dock > .confirm { position: static; transform: none; animation: none; }
+.dock > .toast { display: flex; overflow: hidden; }
+.memo-gate > .ragp { margin: 12px 32px 0; }
+.ragwrap { margin-top: auto; flex: none; }
+.ragwrap .ragline { margin-top: 0; }
+.ragline .ragcode { flex-basis: 100%; }
+.ragline .ragcode code { display: block; padding-left: 13px; }
+.ragwrap + .lockhint { margin-top: 0; padding-top: 4px; }
+.ed-genwrap { padding: 0 16px 18px; margin: 0 -16px -18px; }
+.ed-addbox { margin: -4px; } .ed-addbox > div { padding: 4px; }
+.reveal > .ed-err { padding-bottom: 1px; }
+
+/* ---------- new vault: where it lives, Aeratic plans ---------- */
+.sheet.nvsheet { display: block; padding: 28px; border-radius: 36px; max-width: calc(100vw - 32px); overflow: hidden; }
+.nvstep { display: grid; gap: 12px; }
+.nvstep > .key { display: flex; align-items: center; gap: 8px; }
+.nvback { justify-self: start; margin: -6px 0 -2px; }
+.wtiles { display: grid; gap: 10px; margin-top: 4px; }
+.wtile { display: grid; grid-template-columns: 44px 1fr; grid-template-rows: auto auto; column-gap: 14px; row-gap: 3px; align-items: center; padding: 18px 20px; border-radius: 30px; text-align: left; box-shadow: inset 0 0 0 1px var(--line-2); transition: box-shadow var(--dur-tap) var(--ease), background var(--dur-tap) var(--ease), transform var(--dur-tap) var(--ease); }
+.wtile:hover { box-shadow: inset 0 0 0 1px var(--fg); background: var(--hover); }
+.wtile:active { transform: scale(.985); }
+.wtile-ic { grid-row: 1 / 3; width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--r-card); background: var(--accent-soft); color: var(--accent); }
+.wtile b { display: flex; align-items: center; gap: 8px; font: var(--t-body-strong); color: var(--fg); }
+.wtile > span:last-child { font: var(--t-small); color: var(--fg-2); }
+.soon { font: 600 10px/1 var(--sans); font-style: normal; letter-spacing: .16em; text-transform: uppercase; color: var(--fg-3); padding: 4px 7px; border-radius: var(--r-pill); box-shadow: inset 0 0 0 1px var(--line-2); }
+.plans { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.plan { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; border-radius: var(--r-card); box-shadow: inset 0 0 0 1px var(--line-2); cursor: default; outline: none; transition: box-shadow var(--dur-tap) var(--ease), background var(--dur-tap) var(--ease); corner-shape: squircle; }
+.plan:hover, .plan:focus-visible { box-shadow: inset 0 0 0 1px var(--fg); background: var(--hover); }
+.plan:active { background: var(--active); }
+.plan-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.plan-h b { font: var(--t-body-strong); color: var(--fg); }
+.plan-h span { font: var(--t-small); color: var(--fg-3); }
+.plan ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+.plan ul li { position: relative; padding-left: 14px; font: var(--t-small); color: var(--fg-2); }
+.plan ul li::before { content: ""; position: absolute; left: 1px; top: .6em; width: 5px; height: 5px; border-radius: 1px; transform: rotate(45deg); background: var(--accent); }
+.plan-contact { margin-top: auto; align-self: flex-start; font: 600 12px var(--sans); color: var(--accent); }
+.plan-contact:hover { text-decoration: underline; }
+.plans-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 4px; }
+.plans-foot .pill { display: inline-flex; align-items: center; text-decoration: none; flex: none; }
+.sheet-wrap.m { will-change: opacity; }

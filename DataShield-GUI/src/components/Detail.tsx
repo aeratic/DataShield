@@ -6,6 +6,7 @@ import { Editor } from "./Editor";
 import { categoryChip, errorText, fieldLabel, longDate, stamp, t } from "../strings";
 import { usePrefs } from "../prefs";
 import { TechPanel } from "./ModeToggle";
+import { Reveal } from "./Reveal";
 import { IconEdit, IconStarFilled } from "./Icons";
 import { ease } from "../motion";
 import { Tile } from "./Tile";
@@ -124,7 +125,7 @@ export function Detail({ itemId, notify, cats, onChanged, onDirty, saveRef }: {
             {sites.map((f) => (
               <div className="f" key={f.index} style={nth(k++)}>
                 <div className="v">
-                  {dev && <span className="lab"><FieldTag field={f} solo /></span>}
+                  <Reveal show={dev}><span className="lab"><FieldTag field={f} solo always /></span></Reveal>
                   <button className="link" onClick={() => api.openWebsite(item.id, f.index).catch((e) => notify(errorText(e)))}>
                     {f.value}
                   </button>
@@ -180,9 +181,9 @@ export function Detail({ itemId, notify, cats, onChanged, onDirty, saveRef }: {
 }
 
 /** Developer mode: the field's stored type and the role the app gave it. */
-function FieldTag({ field, solo }: { field: FieldView; solo?: boolean }) {
+function FieldTag({ field, solo, always }: { field: FieldView; solo?: boolean; always?: boolean }) {
   const { dev } = usePrefs();
-  if (!dev) return null;
+  if (!dev && !always) return null;
   return <span className={`ftag${solo ? " solo" : ""}`}>{field.kind}{field.role !== "other" && field.role !== field.kind ? ` · ${field.role}` : ""}{field.secret ? " · secret" : ""}</span>;
 }
 

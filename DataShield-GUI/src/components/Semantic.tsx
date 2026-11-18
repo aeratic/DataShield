@@ -1,3 +1,4 @@
+import { Reveal, useLast } from "./Reveal";
 import { useEffect, useState } from "react";
 import { api, type RagView } from "../api";
 import { usePrefs } from "../prefs";
@@ -89,10 +90,17 @@ export function RagGate({ rag, setRag, scope, notify }: {
 /** The quiet sidebar line (developer mode adds the index counts). */
 export function RagStatusLine({ rag }: { rag: RagView | null }) {
   const { prefs, dev } = usePrefs();
-  if (!rag || !prefs) return null;
-  const wanted = prefs.settings.ragItems || prefs.settings.ragMemo;
-  if (!wanted && rag.state !== "downloading") return null;
-  if (!rag.present && rag.state === "absent") return null;
+  const wanted = !!prefs && (prefs.settings.ragItems || prefs.settings.ragMemo);
+  const visible = !!rag && !!prefs && (wanted || rag.state === "downloading") && !(!rag.present && rag.state === "absent");
+  const last = useLast(visible ? rag : null);
+  return (
+    <div className="ragwrap">
+      <Reveal show={visible}>{last && <RagLine rag={last} dev={dev} />}</Reveal>
+    </div>
+  );
+}
+
+function RagLine({ rag, dev }: { rag: RagView; dev: boolean }) {
   const text =
     rag.state === "downloading" ? t.rag.statusDownloading(rag.downloadBytes ? Math.min(99, Math.floor((rag.downloadBytes * 100) / rag.expectedBytes)) : 0)
     : rag.state === "indexing" ? t.rag.statusIndexing
@@ -102,7 +110,7 @@ export function RagStatusLine({ rag }: { rag: RagView | null }) {
     <div className={`ragline ${rag.state}`} title={rag.error ?? undefined}>
       <i />
       <span>{text}</span>
-      {dev && rag.present && <code>{t.rag.counts(rag.itemsIndexed, rag.itemsTotal, rag.memoIndexed, rag.memoTotal)}</code>}
+      <Reveal show={dev && rag.present} className="ragcode"><code>{t.rag.counts(rag.itemsIndexed, rag.itemsTotal, rag.memoIndexed, rag.memoTotal)}</code></Reveal>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { Reveal } from "./Reveal";
 import * as m from "motion/react-m";
 import { useReducedMotionConfig } from "motion/react";
 import { glide, reduced } from "../motion";
@@ -29,11 +30,11 @@ export function ModeToggle({ className = "" }: { className?: string }) {
   );
 }
 
-/** Mono key/value inset for developer details. Renders nothing in User mode. */
+/** Mono key/value inset for developer details. Grows in with Developer mode and folds away in User mode. */
 export function TechPanel({ rows, className = "" }: { rows: [string, string, string?][]; className?: string }) {
   const { dev } = usePrefs();
-  if (!dev) return null;
   return (
+    <Reveal show={dev}>
     <dl className={`tech ${className}`}>
       {rows.map(([k, v, full]) => (
         <div key={k}>
@@ -42,5 +43,6 @@ export function TechPanel({ rows, className = "" }: { rows: [string, string, str
         </div>
       ))}
     </dl>
+    </Reveal>
   );
 }

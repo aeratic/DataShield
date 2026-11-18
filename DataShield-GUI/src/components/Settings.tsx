@@ -4,6 +4,7 @@ import { usePrefs } from "../prefs";
 import { errorText, shortWhen, stamp, t } from "../strings";
 import { ModeToggle } from "./ModeToggle";
 import { ChangePassword } from "./VaultForms";
+import { AutoHeight, Reveal } from "./Reveal";
 
 type Notify = (msg: string) => void;
 
@@ -43,8 +44,7 @@ export function SettingsPage({ notify, vault, onBack }: { notify: Notify; vault:
           <Select value={s.autolock} onChange={set("autolock")}
             options={[["1m", "1 min"], ["5m", "5 min"], ["15m", "15 min"], ["off", t.settings.lockOff]]} />
         </Row>
-        {dev && (
-          <>
+        <Reveal show={dev} className="st-rev">
             <Row label={t.settings.confirmExit} hint={t.settings.confirmExitHint} dev>
               <Switch on={s.confirmExit} onChange={set("confirm_exit")} />
             </Row>
@@ -54,8 +54,7 @@ export function SettingsPage({ notify, vault, onBack }: { notify: Notify; vault:
             <Row label={t.settings.dataDir} hint={t.settings.dataDirHint} dev>
               <code className="st-code" title={prefs.dataDir}>{prefs.dataDir}</code>
             </Row>
-          </>
-        )}
+        </Reveal>
       </Group>
 
       <Group title={t.pw.group}>
@@ -83,7 +82,7 @@ export function SettingsPage({ notify, vault, onBack }: { notify: Notify; vault:
         <BrowserRows notify={notify} status={status} />
       </Group>
 
-      {dev && (
+      <Reveal show={dev}>
         <Group title={t.settings.agent} dev>
           <Row label={t.settings.apiUnlock} hint={t.settings.apiUnlockHint}>
             <Switch on={s.apiVaultUnlock} onChange={set("api_vault_unlock")} />
@@ -119,7 +118,7 @@ export function SettingsPage({ notify, vault, onBack }: { notify: Notify; vault:
             <Switch on={s.apiTokenFile} onChange={set("api_token_file")} />
           </Row>
         </Group>
-      )}
+      </Reveal>
 
       <Group title={t.settings.semantic}>
         <Row label={t.settings.ragItems} hint={t.settings.ragItemsHint}>
@@ -182,6 +181,7 @@ function SyncGroup({ vault, notify }: { vault: string; notify: Notify }) {
   };
   return (
     <Group title={t.sync.group}>
+      <AutoHeight>
       {form ? (
         <>
           <Row label={t.sync.host} hint={t.sync.hostHint}><TextInput value={form.host} onChange={edit("host")} placeholder="vps.example.com" /></Row>
@@ -204,19 +204,20 @@ function SyncGroup({ vault, notify }: { vault: string; notify: Notify }) {
           <Row label={t.sync.last} hint={info.lastSynced ? `${t.sync.synced(shortWhen(info.lastSynced))} · ${stamp(info.lastSynced)}` : t.sync.never}>
             <button className={`pill solid${busy ? " busy" : ""}`} disabled={busy} onClick={now}>{busy ? t.sync.syncing : t.sync.now}</button>
           </Row>
-          {dev && (
+          <Reveal show={dev} className="st-rev">
             <div className="st-row st-cmds">
               <dl className="tech">
                 {info.commands.map((c, i) => <div key={i}><dt>{i === 0 ? "probe" : "sftp"}</dt><dd title={c}>{c}</dd></div>)}
               </dl>
             </div>
-          )}
+          </Reveal>
         </>
       ) : (
         <Row label={t.sync.notSet} hint={t.sync.lead(vault)}>
           <button className="pill" onClick={() => setForm({ ...EMPTY_SYNC })}>{t.sync.setUp}</button>
         </Row>
       )}
+      </AutoHeight>
     </Group>
   );
 }
@@ -256,11 +257,11 @@ function BrowserRows({ notify, status }: { notify: Notify; status: DevStatus | n
           </div>
         )}
       </Row>
-      {s.loginTokenSet && (
+      <Reveal show={s.loginTokenSet} className="st-rev">
         <Row label={t.pair.regenerate} hint={t.pair.regenerateHint}>
           <button className="pill" onClick={() => api.regenerateLoginToken().then((p) => { replace(p); setToken(null); notify(t.settings.regenerated); }, () => notify(t.settings.saveFailed))}>{t.pair.regenerate}</button>
         </Row>
-      )}
+      </Reveal>
       <Row label={t.pair.install} hint={browser?.storeUrl ? t.pair.installStore(browser.family) : t.pair.installLocal}>
         <div className="st-btns">
           <span className="st-status" title={browser?.name ?? undefined}>

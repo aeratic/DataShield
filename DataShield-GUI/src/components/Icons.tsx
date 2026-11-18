@@ -49,3 +49,10 @@ const cat: Record<string, ReactNode> = {
 };
 
 export const CategoryIcon = ({ id, icon }: { id: string; icon?: string | null }) => <S>{cat[icon ?? id] ?? <><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M8 10h8M8 14h5" /></>}</S>;
+
+/** Where a vault lives: this computer, an Aeratic account, an organization. */
+export const IconLocal = ({ size = 18 }: { size?: number }) => (<S size={size}><rect x="3" y="4.5" width="18" height="12" rx="2.5" /><path d="M8 20h8M12 16.5V20" /></S>);
+export const IconCloud = ({ size = 18 }: { size?: number }) => (<S size={size}><path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.1 4.75 4.75 0 0 0 7 18.5z" /></S>);
+export const IconOrg = ({ size = 18 }: { size?: number }) => (<S size={size}><path d="M4 20.5V6.5L12 3.5v17M12 9.5l8 2.5v8.5M2.5 20.5h19" /><path d="M7.5 9h1.5M7.5 12.5h1.5M7.5 16h1.5M15.5 14.5h1.5M15.5 17.5h1.5" /></S>);
+export const WhereIcon = ({ where, size }: { where: "local" | "cloud" | "org"; size?: number }) =>
+  where === "cloud" ? <IconCloud size={size} /> : where === "org" ? <IconOrg size={size} /> : <IconLocal size={size} />;

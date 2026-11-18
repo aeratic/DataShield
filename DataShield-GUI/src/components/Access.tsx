@@ -1,15 +1,16 @@
 import { Wave } from "./Wave";
 import { Lightning } from "./Lightning";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { animate, useReducedMotionConfig, type Transition } from "motion/react";
+import { AnimatePresence, animate, useReducedMotionConfig, type Transition } from "motion/react";
 import * as m from "motion/react-m";
 import { api, type VaultCard } from "../api";
-import { glide, morph, reduced, shake, drift } from "../motion";
+import { ease, glide, morph, reduced, shake, drift } from "../motion";
 import { bytes, errorText, openedText, shortWhen, stamp, t } from "../strings";
 import { usePrefs } from "../prefs";
 import { ModeToggle, TechPanel } from "./ModeToggle";
 import { initial, vaultColor } from "./Tile";
 import { Mark } from "./Mark";
+import { WhereIcon } from "./Icons";
 import { ImportSheet, NewVaultSheet } from "./VaultForms";
 
 // The access screen: vaults float as cards; the chosen one glides to the
@@ -205,11 +206,8 @@ export function Access({ onUnlocked }: { onUnlocked: (name: string) => void }) {
             onClick={() => pick(i)}
           >
             <div className="vbody" ref={(el) => (bodies.current[i] = el)}>
-              <div className="vwhere" title={t.access.local} aria-label={t.access.local}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <rect x="3" y="4.5" width="18" height="12" rx="2.5" />
-                  <path d="M8 20h8M12 16.5V20" />
-                </svg>
+              <div className="vwhere" title={t.access.where[v.where ?? "local"]} aria-label={t.access.where[v.where ?? "local"]}>
+                <WhereIcon where={v.where ?? "local"} />
               </div>
               <div className={`vmono c-${color}`}>{initial(v.name)}</div>
               <div className="vname">{v.name}</div>
@@ -288,13 +286,15 @@ export function Access({ onUnlocked }: { onUnlocked: (name: string) => void }) {
         <button className="aghost" onClick={() => setSheet("new")}>{t.vaultNew.open}</button>
         <button className="aghost" onClick={openFile}>{t.access.openFile}</button>
       </div>
-      {sheet && (
-        <div className="sheet-wrap">
-          {sheet === "new"
-            ? <NewVaultSheet onCancel={() => setSheet(null)} onCreated={enter} />
-            : <ImportSheet file={sheet.file} onCancel={() => setSheet(null)} onOpened={enter} />}
-        </div>
-      )}
+      <AnimatePresence>
+        {sheet && (
+          <m.div key={sheet === "new" ? "new" : "file"} className="sheet-wrap" initial={{ opacity: 1 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: 0.98 }} transition={ease}>
+            {sheet === "new"
+              ? <NewVaultSheet onCancel={() => setSheet(null)} onCreated={enter} />
+              : <ImportSheet file={sheet.file} onCancel={() => setSheet(null)} onOpened={enter} />}
+          </m.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

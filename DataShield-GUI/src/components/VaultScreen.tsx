@@ -3,6 +3,7 @@ import { api, type CategoryInfo, type DevStatus, type Hit, type ItemSummary, typ
 import { usePrefs } from "../prefs";
 import { SettingsPage } from "./Settings";
 import { TechPanel } from "./ModeToggle";
+import { Dock, Reveal } from "./Reveal";
 import { categoryChip, categoryName, errorText, t } from "../strings";
 import { Detail } from "./Detail";
 import { CategoryChooser, Editor } from "./Editor";
@@ -224,10 +225,10 @@ export function VaultScreen({ onLock, notify }: { onLock: () => void; notify: (m
               {t.side.categories}
               <button className="nk-add" title={t.catEdit.add} aria-label={t.catEdit.add} onClick={() => setAddingCat((a) => !a)}><IconPlus /></button>
             </div>
-            {addingCat && (
+            <Reveal show={addingCat}>
               <CategoryForm notify={notify} onCancel={() => setAddingCat(false)}
                 onDone={(id) => { setAddingCat(false); reload(); if (id) go({ kind: "cat", id }); }} />
-            )}
+            </Reveal>
             {data.categories.map((c) => c.custom ? (
               <CategoryMenu key={c.id} cat={c} cats={cats} on={isOn({ kind: "cat", id: c.id })} notify={notify}
                 onOpen={() => go({ kind: "cat", id: c.id })}
@@ -240,7 +241,7 @@ export function VaultScreen({ onLock, notify }: { onLock: () => void; notify: (m
           </nav>
           <RagStatusLine rag={rag} />
           <div className="lockhint">{lockHint(prefs?.settings.autolock)}</div>
-          {dev && status && (
+          {status && (
             <TechPanel className="stech" rows={[
               [t.tech.dataDir, status.dataDir.replace(/^\/Users\/[^/]+/, "~"), status.dataDir],
               [t.tech.api, status.agent.listening ? t.tech.apiOn(status.agent.port) : t.tech.apiOff(status.agent.port)],
@@ -277,7 +278,7 @@ export function VaultScreen({ onLock, notify }: { onLock: () => void; notify: (m
                 {t.list.byMeaning}<span className="sw" />
               </button>
             </label>
-            {byMeaning && <RagGate rag={rag} setRag={setRag} scope="items" notify={notify} />}
+            <Reveal show={byMeaning}><RagGate rag={rag} setRag={setRag} scope="items" notify={notify} /></Reveal>
             <div className="lrow">
               <h2>{title}<small>{hits ? hits.length : visible.length}</small></h2>
               <button className="new" onClick={() => guard(() => { setSettingsOpen(false); setCreating("choose"); })}><IconPlus />{t.list.newItem}</button>
@@ -338,14 +339,14 @@ export function VaultScreen({ onLock, notify }: { onLock: () => void; notify: (m
         </main>
         </>)}
       </div>
-      {pending && (
+      <Dock show={!!pending}>
         <div className="confirm unsaved" role="alertdialog" aria-label={t.editor.unsaved}>
           <b>{t.editor.unsaved}</b>
           <button className="pill" onClick={() => setPending(null)}>{t.editor.cancel}</button>
           <button className="pill" onClick={discard}>{t.editor.discard}</button>
           <button className="pill solid" onClick={saveThenGo}>{t.editor.save}</button>
         </div>
-      )}
+      </Dock>
     </>
   );
 }
