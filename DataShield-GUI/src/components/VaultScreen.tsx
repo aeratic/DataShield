@@ -79,6 +79,12 @@ export function VaultScreen({ onLock, notify }: { onLock: () => void; notify: (m
     api.categories().then(setCats, () => {});
   }, [notify]);
 
+  // a login saved from the browser landed in this vault
+  useEffect(() => {
+    const off = api.onVaultChanged(() => reload());
+    return () => { off.then((f) => f()); };
+  }, [reload]);
+
   // the unsaved-changes guard: an action that would leave the editor waits
   // for the bar (Save / Discard) when there is something to lose
   const guard = (action: () => void) => {

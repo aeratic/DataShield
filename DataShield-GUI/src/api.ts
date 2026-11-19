@@ -84,7 +84,7 @@ export type Settings = {
   ragItems: boolean; ragMemo: boolean;
 };
 export type AllPrefs = { gui: GuiPrefs; settings: Settings; dataDir: string };
-export type DevStatus = { dataDir: string; agent: { file: boolean; port: number; listening: boolean }; modelPresent: boolean };
+export type DevStatus = { dataDir: string; agent: { file: boolean; port: number; listening: boolean }; modelPresent: boolean; apiServer: "on" | "busy" | "off" };
 export type TotpNow = { code: string; remaining: number };
 /** One slot of a category's template (metadata only). */
 export type TemplateField = { key: string; kind: string; label: string | null; secret: boolean };
@@ -120,6 +120,12 @@ type Api = {
   devStatus(): Promise<DevStatus>;
   quit(): Promise<void>;
   onConfirmExit(cb: () => void): Promise<UnlistenFn>;
+  /** a login page in the browser found no vault open */
+  onLoginWake(cb: (host: string) => void): Promise<UnlistenFn>;
+  /** the vault changed from outside the webview (a login saved from the browser) */
+  onVaultChanged(cb: () => void): Promise<UnlistenFn>;
+  /** offers this item's login to the browser extension and opens its site */
+  loginInBrowser(id: string): Promise<void>;
   saveItem(draft: Draft): Promise<string>;
   deleteItem(id: string): Promise<void>;
   setFavorite(id: string, on: boolean): Promise<boolean>;
@@ -196,6 +202,9 @@ const tauriApi: Api = {
   devStatus: () => invoke("dev_status"),
   quit: () => invoke("quit_app"),
   onConfirmExit: (cb) => listen("confirm-exit", cb),
+  onLoginWake: (cb) => listen<{ host: string }>("login-wake", (e) => cb(e.payload.host)),
+  onVaultChanged: (cb) => listen("vault-changed", cb),
+  loginInBrowser: (id) => invoke("login_in_browser", { id }),
   saveItem: (draft) => invoke("save_item", { draft }),
   deleteItem: (id) => invoke("delete_item", { id }),
   setFavorite: (id, on) => invoke("set_favorite", { id, on }),

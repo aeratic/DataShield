@@ -73,6 +73,13 @@ impl Semantic {
     pub fn unload(&self) {
         self.rag().unload();
     }
+
+    /// What the API server may borrow: the embedder only when it can really
+    /// answer (else a `rag` search says `model-not-ready`), and the model tag.
+    pub fn engine(&self) -> crate::server::Engine {
+        let rag = self.rag();
+        crate::server::Engine { embedder: rag.searchable().then(|| rag.embedder()), tag: rag.tag() }
+    }
 }
 
 #[derive(Serialize, Debug, PartialEq)]
@@ -179,6 +186,7 @@ pub fn spawn_reindex(app: AppHandle) {
     std::thread::spawn(move || {
         let state = app.state::<AppState>();
         if let Ok(true) = index_once(&state) {
+            crate::api_sync(&state);
             let _ = app.emit(EVT_RAG, ());
         }
     });

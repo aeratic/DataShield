@@ -71,6 +71,14 @@ function Shell() {
     return () => evs.forEach((e) => window.removeEventListener(e, beat));
   }, [open]);
 
+  // the browser extension met a login page with no vault open
+  useEffect(() => {
+    const p = api.onLoginWake((host) => notify(t.settings.loginWake(host)));
+    return () => {
+      p.then((un) => un());
+    };
+  }, [notify]);
+
   useEffect(() => {
     const p = api.onConfirmExit(() => setConfirmExit(true));
     return () => {

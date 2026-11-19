@@ -416,7 +416,7 @@ function BrowserRows({ notify, status, R }: { notify: Notify; status: DevStatus 
   return (
     <>
       <Group title={t.settings.grpExtension}>
-        {R({ id: "pair", label: t.pair.row, hint: s.loginTokenSet ? t.settings.pairReady(s.apiPort, up) : t.settings.loginTokenNone, children:
+        {R({ id: "pair", label: t.pair.row, hint: s.loginTokenSet ? t.settings.pairReady(s.apiPort, up) + (status?.apiServer === "busy" ? ` · ${t.settings.pairOther}` : "") : t.settings.loginTokenNone, children:
           <button className="pill" disabled={!s.loginTokenSet} onClick={() => setOpen(true)}>{t.settings.pairOpen}</button> })}
         {R({ id: "install", label: t.pair.install, hint: browser?.storeUrl ? t.pair.installStore(browser.family) : t.pair.installLocal, children: (
           <div className="st-btns">

@@ -21,6 +21,7 @@ mod picture;
 mod prefs;
 mod recent;
 mod semantic;
+mod server;
 mod syncing;
 mod view;
 
@@ -64,6 +65,8 @@ struct AppState {
     syncing: std::sync::atomic::AtomicBool,
     /// The vault file's mtime when we last read or adopted it (see [`fresh`]).
     disk_seen: Mutex<Option<std::time::SystemTime>>,
+    /// The localhost API the browser extension and local agents talk to.
+    api: server::ApiHost,
 }
 
 impl AppState {
@@ -97,6 +100,7 @@ impl AppState {
         self.staged.lock().unwrap_or_else(|p| p.into_inner()).clear();
         self.clip.wipe_now();
         self.semantic.unload();
+        api_sync(self);
         was_open
     }
 
@@ -385,9 +389,100 @@ async fn image_field(state: State<'_, AppState>, item_id: String, field_index: u
 
 fn with_vault_mut<T>(state: &AppState, f: impl FnOnce(&mut Vault) -> Result<T, String>) -> Result<T, String> {
     state.touch();
-    let mut guard = state.vault_fresh();
-    let vault = guard.as_mut().ok_or(err::LOCKED)?;
-    f(vault)
+    let r = {
+        let mut guard = state.vault_fresh();
+        let vault = guard.as_mut().ok_or(err::LOCKED)?;
+        f(vault)
+    };
+    // whatever changed, the extension and the agents see it at once
+    api_sync(state);
+    r
+}
+
+/// Starts, stops or refreshes the API server to match the settings and the
+/// open vault (see [`server`]). Cheap enough for every mutation.
+pub(crate) fn api_sync(state: &AppState) {
+    let Ok(dir) = state.dir() else { return };
+    let engine = state.semantic.engine();
+    let guard = state.vault();
+    state.api.sync(dir, guard.as_ref(), &engine);
+}
+
+/// Emitted with `{host}` when a login page in the browser found no vault open.
+const EVT_LOGIN_WAKE: &str = "login-wake";
+/// Emitted when the vault changed from outside the webview (a browser save).
+const EVT_VAULT_CHANGED: &str = "vault-changed";
+
+#[derive(Serialize, Clone)]
+struct LoginWake {
+    host: String,
+}
+
+/// Drains what the browser extension left (every 300 ms): a wake brings the
+/// window forward and tells the webview; a save goes into the open vault
+/// through the ordinary mutation path. A busy port is retried now and then,
+/// so the app takes over when the TUI that held it quits.
+fn spawn_api_tick(app: AppHandle) {
+    std::thread::spawn(move || {
+        let mut n: u32 = 0;
+        loop {
+            std::thread::sleep(Duration::from_millis(300));
+            n = n.wrapping_add(1);
+            let state = app.state::<AppState>();
+            if state.api.is_busy() && n % 10 == 0 {
+                api_sync(&state);
+            }
+            let (wake, saves) = state.api.drain();
+            if let Some(w) = wake {
+                if let Some(win) = app.get_webview_window("main") {
+                    let _ = win.unminimize();
+                    let _ = win.show();
+                    let _ = win.set_focus();
+                }
+                let _ = app.emit(EVT_LOGIN_WAKE, LoginWake { host: w.host });
+            }
+            let mut changed = false;
+            for save in saves {
+                let r = {
+                    let mut guard = state.vault_fresh();
+                    match guard.as_mut() {
+                        Some(v) => server::save_login(v, &save),
+                        None => Ok(false),
+                    }
+                };
+                changed |= r.unwrap_or(false);
+            }
+            if changed {
+                record_count(&state);
+                after_change(&app, &state);
+                api_sync(&state);
+                let _ = app.emit(EVT_VAULT_CHANGED, ());
+            }
+        }
+    });
+}
+
+/// The TUI's `l` key: offers this item's login to the browser extension (a
+/// one-use nonce, claimable for two minutes from that site) and opens the
+/// site with the nonce in the URL fragment.
+#[tauri::command]
+fn login_in_browser(app: AppHandle, state: State<'_, AppState>, id: String) -> Result<(), String> {
+    let site = with_item(&state, &id, |item| {
+        if model::item_password_index(item).is_none() {
+            return Err(err::NOTHING.to_string());
+        }
+        model::item_website(item).map(|s| s.to_string()).ok_or_else(|| err::NOT_FOUND.to_string())
+    })?;
+    let dir = state.dir()?;
+    if !prefs::load(&prefs::settings_path(dir)).login_assist {
+        return Err("login_assist_off".into());
+    }
+    api_sync(&state);
+    let nonce = state.api.offer_login(&id).ok_or("api_not_running")?;
+    let base = model::website_url(&site);
+    let base = base.split('#').next().unwrap_or(&base).to_string();
+    let url = format!("{base}#dsl={}", nonce.as_str());
+    app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
 }
 
 /// Saves the editor's draft (new or existing item). Untouched secrets come
@@ -591,6 +686,7 @@ fn set_gui_pref(state: State<'_, AppState>, key: String, value: String) -> Resul
     // a fixed language is the TUI's language too
     if key == "language" && value != "auto" {
         prefs::set(&prefs::settings_path(dir), "lang", &serde_json::Value::String(value))?;
+        api_sync(&state);
     }
     Ok(all_prefs(dir))
 }
@@ -603,6 +699,7 @@ fn set_setting(state: State<'_, AppState>, key: String, value: serde_json::Value
     if key == "autolock" {
         state.set_idle_lock(prefs::autolock_secs(&path));
     }
+    api_sync(&state);
     Ok(all_prefs(dir))
 }
 
@@ -610,6 +707,7 @@ fn set_setting(state: State<'_, AppState>, key: String, value: serde_json::Value
 fn regenerate_login_token(state: State<'_, AppState>) -> Result<AllPrefs, String> {
     let dir = state.dir()?;
     prefs::regenerate_login_token(&prefs::settings_path(dir))?;
+    api_sync(&state);
     Ok(all_prefs(dir))
 }
 
@@ -633,12 +731,17 @@ struct DevStatus {
     data_dir: String,
     agent: prefs::AgentStatus,
     model_present: bool,
+    /// "on" (this app serves the API), "busy" (another DataShield holds the
+    /// port), "off".
+    api_server: &'static str,
 }
 
 #[tauri::command]
 async fn dev_status(state: State<'_, AppState>) -> Result<DevStatus, String> {
     let dir = state.dir()?.clone();
+    let api_server = server::status_word(&state.api);
     tauri::async_runtime::spawn_blocking(move || DevStatus {
+        api_server,
         data_dir: prefs::base_dir(&dir).display().to_string(),
         agent: prefs::agent_status(&dir),
         model_present: prefs::model_present(&prefs::models_dir(&dir)),
@@ -651,6 +754,7 @@ async fn dev_status(state: State<'_, AppState>) -> Result<DevStatus, String> {
 
 /// After an unlock: index what is stale, and pull when auto-sync is on.
 fn after_open(app: &AppHandle, state: &AppState) {
+    api_sync(state);
     semantic::spawn_reindex(app.clone());
     auto_sync(app, state);
 }
@@ -806,6 +910,7 @@ fn run_sync(app: &AppHandle) -> Result<syncing::SyncReport, String> {
     state.syncing.store(false, Ordering::SeqCst);
     if pulled {
         record_count(&state);
+        api_sync(&state);
         semantic::spawn_reindex(app.clone());
     }
     Ok(syncing::report(&result.outcome, last))
@@ -906,6 +1011,7 @@ pub fn run() {
         disk_seen: Mutex::new(None),
         semantic: semantic::Semantic::new(models),
         syncing: std::sync::atomic::AtomicBool::new(false),
+        api: server::ApiHost::default(),
     };
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
@@ -928,6 +1034,8 @@ pub fn run() {
         .setup(|app| {
             spawn_idle_watch(app.handle().clone());
             semantic::spawn_poller(app.handle().clone());
+            api_sync(&app.state::<AppState>());
+            spawn_api_tick(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -982,13 +1090,18 @@ pub fn run() {
             reveal_login_token,
             browser_info,
             open_store,
+            login_in_browser,
         ])
         .build(tauri::generate_context!())
         .expect("error while building DataShield")
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
                 // quitting must not leave a secret on the clipboard
-                app.state::<AppState>().lock();
+                let state = app.state::<AppState>();
+                state.lock();
+                if let Ok(dir) = state.dir() {
+                    state.api.stop(dir);
+                }
             }
         });
 }
