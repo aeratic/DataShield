@@ -139,6 +139,8 @@
       .user { color: #8FB0CE; font-size: 12px; }
       .note { padding: 8px 10px; color: #9C9384; font-size: 12px; }
       .note.wait { color: #E08F3F; }
+      .row.launch .label { color: #E8E2D3; }
+      .row.launch .user { color: #D9A855; }
       .btns { display:flex; gap:8px; padding: 6px 10px 10px; }
       .btn { flex:1; text-align:center; padding:5px; border:1px solid #3E382E; border-radius:4px; color:#E3B96B; cursor:pointer; background:#241F17; }
       .btn:hover { border-color:#D9A855; }
@@ -184,6 +186,22 @@
     panel.append(n);
   }
 
+  // Every two seconds, `ticks` times, ask again; the list replaces the note
+  // as soon as a vault is open.
+  function waitFor(field, onPick, ticks) {
+    let left = ticks;
+    if (waitTimer) clearInterval(waitTimer);
+    waitTimer = setInterval(async () => {
+      if (--left <= 0 || anchor !== field) return hideMenu();
+      const again = await ask(field.type === "password");
+      if (again.state.vaultOpen) {
+        lastMatch = again;
+        if (again.fill) { hideMenu(); return onPick(again.fill); }
+        showMenu(field, again, onPick);
+      }
+    }, 2000);
+  }
+
   // `field` is what the menu hangs from; `onPick(creds)` does the filling.
   // With no vault open it asks DataShield to come forward and WAITS: every
   // two seconds for a minute it asks again, and the list appears by itself.
@@ -192,22 +210,27 @@
     anchor = field;
     panel.replaceChildren(titleRow());
     const { state, logins } = m;
-    if (!state.reachable) note(t().notRunning);
-    else if (!state.authorized) note(t().notPaired);
+    if (!state.reachable) {
+      // DataShield is closed: one click opens it through its deep link, then
+      // the menu waits for it to start and for a vault to be unlocked
+      const row = document.createElement("div");
+      row.className = "row launch";
+      row.innerHTML = `<span class="label"></span><span class="user"></span>`;
+      row.querySelector(".label").textContent = t().closed;
+      row.querySelector(".user").textContent = t().openIt;
+      row.onmousedown = (e) => e.preventDefault();
+      row.onclick = () => {
+        send({ type: "launch" });
+        panel.replaceChildren(titleRow());
+        note(t().launching, "wait");
+        waitFor(field, onPick, 45);
+      };
+      panel.append(row);
+    } else if (!state.authorized) note(t().notPaired);
     else if (!state.vaultOpen) {
       note(t().wokeUp, "wait");
       send({ type: "wake" });
-      let left = 30;
-      if (waitTimer) clearInterval(waitTimer);
-      waitTimer = setInterval(async () => {
-        if (--left <= 0 || anchor !== field) return hideMenu();
-        const again = await ask(field.type === "password");
-        if (again.state.vaultOpen) {
-          lastMatch = again;
-          if (again.fill) { hideMenu(); return onPick(again.fill); }
-          showMenu(field, again, onPick);
-        }
-      }, 2000);
+      waitFor(field, onPick, 30);
     } else if (!logins.length) note(t().noLogins);
     for (const l of logins) {
       const row = document.createElement("div");

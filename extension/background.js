@@ -140,6 +140,19 @@ async function handle(msg, sender) {
       return { ok: r?.status === 200 };
     }
 
+    // DataShield is closed: open it through its deep link. A custom-scheme
+    // URL in a tab hands off to the app; the tab is closed again after.
+    case "launch": {
+      const host = hostOf(origin || "");
+      if (!host || !/^[a-z0-9.-]{1,253}$/.test(host)) return { ok: false };
+      try {
+        const tab = await api.tabs.create({ url: `datashield://login?host=${encodeURIComponent(host)}`, active: true });
+        setTimeout(() => { api.tabs.remove(tab.id).catch?.(() => {}); }, 1500);
+        if (tabId != null) setTimeout(() => { api.tabs.update(tabId, { active: true }).catch?.(() => {}); }, 1600);
+      } catch (_) { return { ok: false }; }
+      return { ok: true };
+    }
+
     // a login form was submitted by hand: hold what was typed until the next
     // page says whether it is worth keeping (a login the vault lacks)
     case "captured": {
