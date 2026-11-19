@@ -158,7 +158,6 @@ function LocalVaultForm({ onCreated, onCancel, onBack }: { onCreated: (name: str
       <Back onClick={onBack} />
       <div className="key"><IconLocal size={14} />{t.vaultNew.localTitle}</div>
       <h2>{t.vaultNew.title}</h2>
-      <p>{t.vaultNew.lead}</p>
       <label className="fld"><span>{t.vaultNew.name}</span>
         <input ref={name} className="ed-in" spellCheck={false} onInput={() => setError(null)} />
       </label>

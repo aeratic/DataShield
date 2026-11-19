@@ -354,7 +354,6 @@ export const en = {
   vaultNew: {
     open: "New vault",
     title: "A new vault",
-    lead: "It lives on this computer, encrypted with your master password.",
     name: "Vault name",
     password: "Master password",
     confirm: "Repeat the password",
@@ -372,7 +371,7 @@ export const en = {
     pick: "Choose file…",
     whereTitle: "Where does it live?",
     localTitle: "Local",
-    localLead: "Stays on this computer, encrypted with your master password",
+    localLead: "Stays on your computer. Can be synced to your personal server, free",
     cloudTitle: "Cloud",
     cloudLead: "Synced through your Aeratic account",
     soon: "Soon",
@@ -895,7 +894,6 @@ export const it: Strings = {
   vaultNew: {
     open: "Nuovo vault",
     title: "Un nuovo vault",
-    lead: "Resta su questo computer, cifrato con la tua password principale.",
     name: "Nome del vault",
     password: "Password principale",
     confirm: "Ripeti la password",
@@ -913,7 +911,7 @@ export const it: Strings = {
     pick: "Scegli file…",
     whereTitle: "Dove lo vuoi tenere?",
     localTitle: "Locale",
-    localLead: "Resta su questo computer, cifrato con la tua password principale",
+    localLead: "Resta sul tuo computer. Si può sincronizzare sul tuo server personale, gratis",
     cloudTitle: "Cloud",
     cloudLead: "Sincronizzato con il tuo account Aeratic",
     soon: "Presto",
