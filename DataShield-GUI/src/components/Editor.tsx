@@ -7,6 +7,7 @@ import { CategoryIcon, IconDice, IconDrag, IconEye, IconImage, IconPlus, IconSta
 import { Tile } from "./Tile";
 import { ease, glide } from "../motion";
 import { AutoHeight, Reveal, useLast } from "./Reveal";
+import { Modal } from "./Modal";
 import { AnimatePresence } from "motion/react";
 
 // The item editor: the detail pane's rows turn into inputs in place.
@@ -264,7 +265,6 @@ function EditRow({ row, itemId, notify, onChange, onRemove }: {
         <input className="ed-lab" value={row.label} placeholder={defaultName} aria-label={t.editor.labelPlaceholder} spellCheck={false}
           onChange={(e) => onChange({ label: e.target.value })} />
         {control}
-        <Reveal show={gen} className="ed-genwrap"><Generator onUse={(v) => { onChange({ value: v, shown: true }); setGen(false); }} onClose={() => setGen(false)} notify={notify} /></Reveal>
       </div>
       <div className="act ed-act">
         {row.secret && row.kind !== "image" && row.kind !== "note" && !(row.kind === "totp" && row.value === null) && (
@@ -273,7 +273,10 @@ function EditRow({ row, itemId, notify, onChange, onRemove }: {
           </button>
         )}
         {row.kind === "password" && (
-          <button type="button" className={`pill${gen ? " done" : ""}`} onClick={() => setGen((g) => !g)}><IconDice />{t.editor.generate}</button>
+          <>
+            <button type="button" className="pill" onClick={() => setGen(true)}><IconDice />{t.editor.generate}</button>
+            <Generator open={gen} onUse={(v) => { onChange({ value: v, shown: true }); setGen(false); }} onClose={() => setGen(false)} notify={notify} />
+          </>
         )}
         <button type="button" className="ibtn" title={t.editor.removeField} aria-label={t.editor.removeField} onClick={onRemove}><IconX /></button>
       </div>
@@ -281,34 +284,35 @@ function EditRow({ row, itemId, notify, onChange, onRemove }: {
   );
 }
 
-// The generator popover: length and symbols, then one value straight into
-// the row that opened it.
-function Generator({ onUse, onClose, notify }: { onUse: (v: string) => void; onClose: () => void; notify: (m: string) => void }) {
+// The generator: a centred popup with the specifics (length, symbols), then
+// one value straight into the row that opened it.
+function Generator({ open, onUse, onClose, notify }: { open: boolean; onUse: (v: string) => void; onClose: () => void; notify: (m: string) => void }) {
   const [length, setLength] = useState(20);
   const [symbols, setSymbols] = useState(true);
   const bits = useMemo(() => Math.floor(length * Math.log2(symbols ? 74 : 57)), [length, symbols]);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const away = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && !(e.target as HTMLElement).closest(".ed-act") && onClose();
-    window.addEventListener("mousedown", away);
-    return () => window.removeEventListener("mousedown", away);
-  }, [onClose]);
   return (
-    <m.div ref={ref} className="ed-gen" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} transition={ease}>
-      <label className="ed-gen-row">
-        <span>{t.editor.length}</span>
-        <input type="range" min={8} max={64} value={length} onChange={(e) => setLength(Number(e.target.value))} />
-        <b className="mono">{length}</b>
-      </label>
-      <div className="ed-gen-row">
-        <span>{t.editor.symbols}</span>
-        <button type="button" role="switch" aria-checked={symbols} className={`st-switch${symbols ? " on" : ""}`} onClick={() => setSymbols((s) => !s)}><span /></button>
-        <small>{t.editor.bits(bits)}</small>
+    <Modal open={open} onClose={onClose} label={t.editor.genTitle} className="gen-modal">
+      <div className="modal-head"><h2>{t.editor.genTitle}</h2></div>
+      <p className="rag-lead">{t.editor.genLead}</p>
+      <div className="ed-gen">
+        <label className="ed-gen-row">
+          <span>{t.editor.length}</span>
+          <input type="range" min={8} max={64} value={length} onChange={(e) => setLength(Number(e.target.value))} />
+          <b className="mono">{length}</b>
+        </label>
+        <div className="ed-gen-row">
+          <span>{t.editor.symbols}</span>
+          <button type="button" role="switch" aria-checked={symbols} className={`st-switch${symbols ? " on" : ""}`} onClick={() => setSymbols((s) => !s)}><span /></button>
+          <small>{t.editor.bits(bits)}</small>
+        </div>
       </div>
-      <button type="button" className="pill solid" onClick={() => api.generatePassword(length, symbols).then(onUse, (e) => notify(errorText(e)))}>
-        <IconDice />{t.editor.useIt}
-      </button>
-    </m.div>
+      <div className="modal-actions">
+        <button type="button" className="pill" onClick={onClose}>{t.editor.cancel}</button>
+        <button type="button" className="pill solid" onClick={() => api.generatePassword(length, symbols).then(onUse, (e) => notify(errorText(e)))}>
+          <IconDice />{t.editor.useIt}
+        </button>
+      </div>
+    </Modal>
   );
 }
 

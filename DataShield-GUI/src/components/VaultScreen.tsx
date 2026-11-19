@@ -9,7 +9,7 @@ import { api, type CategoryInfo, type DevStatus, type Hit, type ItemSummary, typ
 import { usePrefs } from "../prefs";
 import { SettingsPage } from "./Settings";
 import { TechPanel } from "./ModeToggle";
-import { Dock, Reveal } from "./Reveal";
+import { Dock } from "./Reveal";
 import { categoryChip, categoryName, errorText, t } from "../strings";
 import { Detail } from "./Detail";
 import { CategoryChooser, Editor } from "./Editor";
@@ -17,7 +17,7 @@ import { CategoryForm, CategoryMenu } from "./Categories";
 import { CategoryIcon, IconGear, IconGrid, IconLock, IconMemo, IconPlus, IconSearch, IconStar, IconStarFilled, WhereIcon } from "./Icons";
 import { Tile, initial, vaultColor } from "./Tile";
 import { MemoPane } from "./Memo";
-import { RagGate, RagStatusLine, useRag } from "./Semantic";
+import { MeaningToggle, useRag } from "./Semantic";
 import { syncReportText } from "./Settings";
 
 type View = { kind: "all" } | { kind: "fav" } | { kind: "memo" } | { kind: "cat"; id: string };
@@ -277,7 +277,6 @@ export function VaultScreen({ onLock, notify }: { onLock: () => void; notify: (m
               </button>
             ))}
           </nav>
-          <RagStatusLine rag={rag} />
           <div className="lockhint">{lockHint(prefs?.settings.autolock)}</div>
           {status && (
             <TechPanel className="stech" rows={[
@@ -312,11 +311,8 @@ export function VaultScreen({ onLock, notify }: { onLock: () => void; notify: (m
                 spellCheck={false}
                 autoComplete="off"
               />
-              <button type="button" className={`toggle${byMeaning ? " on" : ""}`} onClick={() => setByMeaning((b) => !b)} aria-pressed={byMeaning}>
-                {t.list.byMeaning}<span className="sw" />
-              </button>
+              <MeaningToggle on={byMeaning} setOn={setByMeaning} rag={rag} setRag={setRag} notify={notify} />
             </label>
-            <Reveal show={byMeaning}><RagGate rag={rag} setRag={setRag} scope="items" notify={notify} /></Reveal>
           </div>
           <div className="rows">
             {hits !== null || (searching && byMeaning && query.trim()) ? (

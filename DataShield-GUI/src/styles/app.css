@@ -620,7 +620,7 @@ body { font: var(--t-body); }
 @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
 .anote { position: absolute; left: 0; right: 0; top: 40%; text-align: center; font: var(--t-body); color: var(--fg-2); }
 .vcard { top: 50%; }
-.vbody { border-radius: 30px; background: color-mix(in srgb, var(--bg-surface) 78%, transparent); backdrop-filter: blur(32px) saturate(1.25); -webkit-backdrop-filter: blur(32px) saturate(1.25); box-shadow: var(--shadow-tile), inset 0 0 0 1px color-mix(in srgb, var(--bg-surface) 55%, transparent); }
+.vbody { border-radius: 30px; background: color-mix(in srgb, var(--bg-surface) 78%, transparent); backdrop-filter: blur(48px) saturate(1.3); -webkit-backdrop-filter: blur(48px) saturate(1.3); box-shadow: var(--shadow-tile), inset 0 0 0 1px color-mix(in srgb, var(--bg-surface) 55%, transparent); }
 .vcard:hover .vbody { box-shadow: var(--shadow-tile-hi), inset 0 0 0 1px color-mix(in srgb, var(--bg-surface) 70%, transparent); }
 .vcard.sel .vbody { background: color-mix(in srgb, var(--bg-surface) 90%, transparent); }
 .vmono, .vcard.sel .vmono { border-radius: 16px; }
@@ -952,3 +952,14 @@ body { font-feature-settings: "kern", "calt"; text-rendering: optimizeLegibility
    nothing but the wave shows through the dithered frontier */
 .access.leaving .vcard { opacity: 0 !important; transition: opacity .1s linear; }
 .access.leaving .embrace { opacity: 0; transition: opacity .1s linear; }
+
+/* search bar breathing room; the "By meaning" pill: green when the model is
+   here, grey until then, and the pixel-wave bar while it downloads */
+.lh .lrow + .search { margin: 10px 0 17px; }
+.toggle.dim { color: var(--fg-3); background: var(--bg-veil); }
+.toggle.dim .sw { opacity: .6; }
+.toggle.dl { padding: 0; width: 112px; height: 24px; overflow: hidden; color: var(--accent); background: var(--accent-soft); cursor: progress; }
+.wavebar { display: block; width: 100%; height: 100%; }
+.rag-lead { margin: 0; font: var(--t-body); color: var(--fg-2); line-height: 1.5; }
+.modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.modal .ed-gen { max-width: none; margin: 0; box-shadow: inset 0 0 0 1px var(--line); }
