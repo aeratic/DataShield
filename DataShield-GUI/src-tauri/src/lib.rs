@@ -11,6 +11,7 @@
 //!     holds our copy.
 
 mod clip;
+mod deeplink;
 mod edit;
 mod favicon;
 mod fresh;
@@ -67,6 +68,9 @@ struct AppState {
     disk_seen: Mutex<Option<std::time::SystemTime>>,
     /// The localhost API the browser extension and local agents talk to.
     api: server::ApiHost,
+    /// The last login request (host, when) for a webview that was not
+    /// listening yet: the app started from a `datashield://login` link.
+    pending_wake: Mutex<Option<(String, Instant)>>,
 }
 
 impl AppState {
@@ -418,6 +422,41 @@ struct LoginWake {
     host: String,
 }
 
+/// A login page asked for a vault (API wake or `datashield://login` link):
+/// the window comes forward and the webview is told. The request is also
+/// kept for a webview that is still loading (`take_login_wake`).
+fn login_wake(app: &AppHandle, host: String) {
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.unminimize();
+        let _ = win.show();
+        let _ = win.set_focus();
+    }
+    if let Ok(mut p) = app.state::<AppState>().pending_wake.lock() {
+        *p = Some((host.clone(), Instant::now()));
+    }
+    let _ = app.emit(EVT_LOGIN_WAKE, LoginWake { host });
+}
+
+/// Every `datashield://login?host=…` URL among `urls` that is well formed.
+fn deep_links<'a>(app: &AppHandle, urls: impl IntoIterator<Item = &'a str>) {
+    for u in urls {
+        if let Some(host) = deeplink::login_host(u) {
+            login_wake(app, host);
+        }
+    }
+}
+
+/// The login request the webview may have missed while loading, if it is
+/// less than 90 s old; taken once.
+#[tauri::command]
+fn take_login_wake(state: State<'_, AppState>) -> Option<String> {
+    let mut p = state.pending_wake.lock().ok()?;
+    match p.take() {
+        Some((host, at)) if at.elapsed() < Duration::from_secs(90) => Some(host),
+        _ => None,
+    }
+}
+
 /// Drains what the browser extension left (every 300 ms): a wake brings the
 /// window forward and tells the webview; a save goes into the open vault
 /// through the ordinary mutation path. A busy port is retried now and then,
@@ -434,12 +473,7 @@ fn spawn_api_tick(app: AppHandle) {
             }
             let (wake, saves) = state.api.drain();
             if let Some(w) = wake {
-                if let Some(win) = app.get_webview_window("main") {
-                    let _ = win.unminimize();
-                    let _ = win.show();
-                    let _ = win.set_focus();
-                }
-                let _ = app.emit(EVT_LOGIN_WAKE, LoginWake { host: w.host });
+                login_wake(&app, w.host);
             }
             let mut changed = false;
             for save in saves {
@@ -1012,8 +1046,28 @@ pub fn run() {
         semantic: semantic::Semantic::new(models),
         syncing: std::sync::atomic::AtomicBool::new(false),
         api: server::ApiHost::default(),
+        pending_wake: Mutex::new(None),
     };
-    tauri::Builder::default()
+    let mut builder = tauri::Builder::default();
+    // first plugin: a second launch (on Linux / Windows that is how a
+    // `datashield://` link arrives) hands its arguments to this instance
+    #[cfg(desktop)]
+    {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            let links: Vec<&str> = argv.iter().map(String::as_str).filter(|a| a.starts_with("datashield://")).collect();
+            if links.is_empty() {
+                if let Some(win) = app.get_webview_window("main") {
+                    let _ = win.unminimize();
+                    let _ = win.show();
+                    let _ = win.set_focus();
+                }
+            }
+            // the deep-link plugin also sees these and fires on_open_url;
+            // links are handled there, a plain relaunch just focuses
+        }));
+    }
+    builder
+        .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(state)
@@ -1036,6 +1090,17 @@ pub fn run() {
             semantic::spawn_poller(app.handle().clone());
             api_sync(&app.state::<AppState>());
             spawn_api_tick(app.handle().clone());
+            {
+                use tauri_plugin_deep_link::DeepLinkExt;
+                let handle = app.handle().clone();
+                if let Ok(Some(urls)) = app.deep_link().get_current() {
+                    deep_links(&handle, urls.iter().map(|u| u.as_str()));
+                }
+                let h = handle.clone();
+                app.deep_link().on_open_url(move |event| {
+                    deep_links(&h, event.urls().iter().map(|u| u.as_str()));
+                });
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -1091,6 +1156,7 @@ pub fn run() {
             browser_info,
             open_store,
             login_in_browser,
+            take_login_wake,
         ])
         .build(tauri::generate_context!())
         .expect("error while building DataShield")
