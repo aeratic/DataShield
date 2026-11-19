@@ -4299,7 +4299,7 @@ impl App {
             allow_login: self.settings.login_assist,
             // read through the gate, never off the raw field
             session_ttl: self.settings.api_session_secs().map(std::time::Duration::from_secs),
-            lang: self.settings.lang,
+            lang: self.settings.lang.into(),
         }
     }
 

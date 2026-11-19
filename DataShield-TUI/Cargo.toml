@@ -11,7 +11,7 @@ name = "datashield-tui"
 path = "src/main.rs"
 
 [dependencies]
-datashield-core = { path = "../DataShield-Core", features = ["rag"] }
+datashield-core = { path = "../DataShield-Core", features = ["rag", "api"] }
 # TUI
 ratatui = "0.29"
 # shared core needs these (copied from the CLI):
@@ -64,10 +64,7 @@ totp-rs = "5"
 # so this ADDS a backend rather than swapping one out.
 arboard = { version = "3", features = ["wayland-data-control"] }
 # local semantic search lives in datashield-core (feature `rag`, on above).
-# the localhost agent API (see `src/api.rs`). tiny_http is a BLOCKING server on
-# its own std threads, which is the only shape that fits a crate with no async
-# runtime — the whole app is detached threads + mpsc drained from the tick.
-tiny_http = "0.12"
+# the localhost agent API lives in datashield-core (feature `api`, on above).
 
 [dev-dependencies]
 tempfile = "3"

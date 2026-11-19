@@ -3,8 +3,11 @@
 //! and writes vaults through this crate and nothing else, so there is exactly
 //! one implementation of the storage standard (`docs/STORAGE-STANDARD.md`).
 
+#[cfg(feature = "api")]
+pub mod api;
 pub mod browser;
 pub mod config;
+pub mod content_ext;
 pub mod crypto;
 pub mod memo;
 pub mod model;
