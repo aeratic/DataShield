@@ -7,7 +7,7 @@
 //   * the page opened with `#dsl=<nonce>` (the TUI's `l` key): the nonce goes
 //     to the background and the FIRST login form that appears — on this page
 //     or after a redirect, same tab — is filled without a click;
-//   * a login form is on the page: a brass `◆` appears beside the password
+//   * a login form is on the page: the gold DataShield mark appears beside the password
 //     field — or beside the email/username field on the first step of a
 //     two-step login (Google, Microsoft…) when the vault has something for
 //     this site. Clicking it (or Ctrl+Shift+L in the field) opens the menu.
@@ -116,11 +116,45 @@
     pw.focus();
   }
 
+  // ---- look: the DataShield fonts (bundled, never fetched from the network)
+  // and the gold rhombus mark, as in the desktop app --------------------------
+  const DISPLAY = `"DataShield Archivo", "Helvetica Neue", Arial, sans-serif`;
+  const SANS = `"DataShield Instrument Sans", "Helvetica Neue", Arial, sans-serif`;
+  const MONO = `"DataShield Geist Mono", ui-monospace, Menlo, monospace`;
+  let fontsLoaded = false;
+  function loadFonts() {
+    if (fontsLoaded) return;
+    fontsLoaded = true;
+    try {
+      for (const [family, file, desc] of [
+        ["DataShield Archivo", "Archivo", { weight: "100 900", stretch: "62% 125%" }],
+        ["DataShield Instrument Sans", "InstrumentSans", { weight: "400 700", stretch: "75% 100%" }],
+        ["DataShield Geist Mono", "GeistMono", { weight: "100 900" }],
+      ]) {
+        const face = new FontFace(family, `url("${api.runtime.getURL(`fonts/${file}-normal-latin.woff2`)}") format("woff2")`, desc);
+        document.fonts.add(face);
+        face.load().catch(() => {});
+      }
+    } catch (_) {}
+  }
+  let markSeq = 0;
+  function markSvg(size) {
+    const n = `ds${++markSeq}`;
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-hidden="true" overflow="visible" style="display:block">` +
+      `<defs><linearGradient id="${n}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f1c34c"/><stop offset=".5" stop-color="#d9a828"/><stop offset="1" stop-color="#b6841a"/></linearGradient>` +
+      `<filter id="${n}s" x="-40%" y="-40%" width="180%" height="190%"><feGaussianBlur in="SourceAlpha" stdDeviation=".45"/><feOffset dy=".7" result="o"/><feComponentTransfer><feFuncA type="linear" slope=".45"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>` +
+      `<g filter="url(#${n}s)"><path d="M12 2.5 21.5 12 12 21.5 2.5 12Z" fill="url(#${n}g)"/></g>` +
+      `<path d="M12 2.5 21.5 12 12 12Z" fill="#fff" opacity=".10"/><path d="M12 2.5 2.5 12 12 12Z" fill="#fff" opacity=".20"/>` +
+      `<path d="M2.5 12 12 21.5 12 12Z" fill="#000" opacity=".06"/><path d="M21.5 12 12 21.5 12 12Z" fill="#000" opacity=".14"/>` +
+      `<path d="M12 2.5 21.5 12 12 21.5 2.5 12Z" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width=".08"/></svg>`;
+  }
+
   // ---- the menu ------------------------------------------------------------
   let host = null, panel = null, anchor = null, waitTimer = null;
 
   function ensureMenu() {
     if (host) return;
+    loadFonts();
     host = document.createElement("div");
     host.setAttribute("data-datashield", "");
     host.style.cssText = "all:initial;position:absolute;z-index:2147483647;";
@@ -128,22 +162,67 @@
     const style = document.createElement("style");
     style.textContent = `
       :host { all: initial; }
-      .panel { position: fixed; min-width: 240px; max-width: 360px; background: #171310; color: #E8E2D3;
-               border: 1px solid #D9A855; border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.5);
-               font: 13px/1.4 ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace; overflow: hidden; }
-      .title { padding: 6px 10px; color: #D9A855; font-weight: 700; border-bottom: 1px solid #3E382E; display:flex; justify-content:space-between; }
-      .title .x { color: #6A6253; cursor: pointer; }
-      .row { padding: 7px 10px; cursor: pointer; display: flex; flex-direction: column; gap: 1px; }
-      .row:hover { background: #2A2213; }
-      .label { color: #F4CE82; }
-      .user { color: #8FB0CE; font-size: 12px; }
-      .note { padding: 8px 10px; color: #9C9384; font-size: 12px; }
-      .note.wait { color: #E08F3F; }
-      .row.launch .label { color: #E8E2D3; }
-      .row.launch .user { color: #D9A855; }
-      .btns { display:flex; gap:8px; padding: 6px 10px 10px; }
-      .btn { flex:1; text-align:center; padding:5px; border:1px solid #3E382E; border-radius:4px; color:#E3B96B; cursor:pointer; background:#241F17; }
-      .btn:hover { border-color:#D9A855; }
+      .panel {
+        --surface: rgba(247, 244, 238, .78); --fg: #16202b; --fg-2: #42505f; --fg-3: #6e747b;
+        --accent: #8a4b5e; --accent-soft: rgba(138, 75, 94, .09); --solid-bg: #16202b; --solid-fg: #f2f0ea;
+        --line: rgba(22, 32, 43, .08); --line-2: rgba(22, 32, 43, .13); --hover: rgba(22, 32, 43, .05);
+        --gold: #d9a828; --ease: cubic-bezier(.2, .8, .2, 1);
+        --shadow: 0 1px 0 rgba(255, 255, 255, .7) inset, 0 12px 32px -8px rgba(40, 24, 16, .26), 0 2px 6px rgba(40, 24, 16, .08);
+        position: fixed; min-width: 248px; max-width: 340px; padding: 6px; box-sizing: border-box;
+        background: var(--surface); color: var(--fg);
+        -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4);
+        border: 1px solid var(--line-2); border-radius: 18px; corner-shape: squircle; box-shadow: var(--shadow);
+        font: 400 14px/1.45 ${SANS}; -webkit-font-smoothing: antialiased; overflow: hidden;
+        animation: ds-in 160ms var(--ease) both;
+      }
+      @media (prefers-color-scheme: dark) {
+        .panel {
+          --surface: rgba(22, 32, 43, .80); --fg: #f2f0ea; --fg-2: #b9bec4; --fg-3: #858c94;
+          --accent: #bad797; --accent-soft: rgba(186, 215, 151, .12); --solid-bg: #bad797; --solid-fg: #16202b;
+          --line: rgba(242, 240, 234, .08); --line-2: rgba(242, 240, 234, .14); --hover: rgba(242, 240, 234, .07);
+          --shadow: 0 1px 0 rgba(255, 255, 255, .06) inset, 0 16px 40px -8px rgba(0, 0, 0, .6), 0 2px 6px rgba(0, 0, 0, .3);
+        }
+      }
+      @keyframes ds-in { from { opacity: 0; transform: translateY(4px) scale(.985); } to { opacity: 1; transform: none; } }
+      @media (prefers-reduced-motion: reduce) { .panel { animation: ds-fade 160ms linear both; } }
+      @keyframes ds-fade { from { opacity: 0; } to { opacity: 1; } }
+      .title { display: flex; align-items: center; gap: 8px; padding: 6px 6px 8px 8px; margin-bottom: 2px;
+               border-bottom: 1px solid var(--line); font: 800 14px/1.2 ${DISPLAY}; letter-spacing: -.01em; }
+      .title > span:first-of-type { flex: 1; }
+      .title svg { flex: none; }
+      .title .x { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 8px;
+                  color: var(--fg-3); font: 400 12px/1 ${SANS}; cursor: pointer;
+                  transition: background 120ms var(--ease), color 120ms var(--ease); }
+      .title .x:hover { background: var(--hover); color: var(--fg); }
+      .row { padding: 8px 10px; margin-top: 2px; border-radius: 10px; corner-shape: squircle; cursor: pointer;
+             display: flex; flex-direction: column; gap: 1px; transition: background 120ms var(--ease); }
+      .row:hover { background: var(--hover); }
+      .row:active { background: var(--line-2); }
+      .label { font: 600 14px/1.35 ${SANS}; color: var(--fg); }
+      .user { font: 400 12px/1.4 ${MONO}; color: var(--fg-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .note { padding: 8px 10px; color: var(--fg-2); font: 400 12.5px/1.45 ${SANS}; }
+      .note.wait { display: flex; gap: 10px; align-items: flex-start; }
+      .note.wait::before { content: ""; flex: none; width: 8px; height: 8px; margin-top: 5px; border-radius: 50%;
+                           background: var(--gold); box-shadow: 0 0 0 3px rgba(217, 168, 40, .22);
+                           animation: ds-pulse 1.6s var(--ease) infinite; }
+      @keyframes ds-pulse { 50% { opacity: .45; } }
+      @media (prefers-reduced-motion: reduce) { .note.wait::before { animation: none; } }
+      .row.launch { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
+      .row.launch:hover { background: none; }
+      .row.launch .label { font-weight: 600; }
+      .row.launch .user { flex: none; height: 30px; padding: 0 14px; display: inline-flex; align-items: center;
+                          border-radius: 999px; background: var(--solid-bg); color: var(--solid-fg);
+                          font: 600 12.5px/1 ${SANS}; cursor: pointer; transition: opacity 120ms var(--ease), transform 120ms var(--ease); }
+      .row.launch:hover .user { opacity: .92; }
+      .row.launch:active .user { transform: scale(.98); }
+      .btns { display: flex; gap: 8px; padding: 4px 6px 6px; }
+      .btn { flex: 1; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 999px;
+             font: 600 13px/1 ${SANS}; color: var(--fg-2); box-shadow: inset 0 0 0 1px var(--line-2); cursor: pointer;
+             transition: background 120ms var(--ease), color 120ms var(--ease), opacity 120ms var(--ease), transform 120ms var(--ease); }
+      .btn:hover { background: var(--accent-soft); color: var(--accent); box-shadow: none; }
+      .btn:first-child { background: var(--solid-bg); color: var(--solid-fg); box-shadow: none; }
+      .btn:first-child:hover { opacity: .92; }
+      .btn:active { transform: scale(.98); }
     `;
     panel = document.createElement("div");
     panel.className = "panel";
@@ -172,7 +251,7 @@
   function titleRow() {
     const title = document.createElement("div");
     title.className = "title";
-    title.innerHTML = `<span>${t().title}</span><span class="x"></span>`;
+    title.innerHTML = `${markSvg(16)}<span>${t().title}</span><span class="x"></span>`;
     title.querySelector(".x").textContent = "✕";
     title.querySelector(".x").title = t().close;
     title.querySelector(".x").onclick = hideMenu;
@@ -321,9 +400,13 @@
     const mark = document.createElement("button");
     mark.type = "button";
     mark.title = t().fillTitle;
-    mark.textContent = "◆";
-    mark.style.cssText = "all:initial;position:absolute;z-index:2147483646;cursor:pointer;color:#D9A855;" +
-      "font:14px ui-monospace,monospace;line-height:1;padding:2px 4px;background:#171310;border:1px solid #3E382E;border-radius:4px;";
+    mark.setAttribute("aria-label", t().fillTitle);
+    mark.innerHTML = markSvg(18);
+    mark.style.cssText = "all:initial;position:absolute;z-index:2147483646;cursor:pointer;display:block;width:18px;height:18px;padding:0;" +
+      "background:none;border:0;filter:drop-shadow(0 1px 1.5px rgba(40,24,16,.28));transform-origin:50% 50%;" +
+      "transition:transform 120ms cubic-bezier(.2,.8,.2,1);";
+    mark.onmouseenter = () => { mark.style.transform = "scale(1.08)"; };
+    mark.onmouseleave = () => { mark.style.transform = ""; };
     mark.onmousedown = (e) => e.preventDefault();
     mark.onclick = open;
     document.documentElement.append(mark);
@@ -331,8 +414,8 @@
       if (!visible(field)) { mark.style.display = "none"; return; }
       const r = field.getBoundingClientRect();
       mark.style.display = "";
-      mark.style.left = `${scrollX + r.right - 24}px`;
-      mark.style.top = `${scrollY + r.top + (r.height - 20) / 2}px`;
+      mark.style.left = `${scrollX + r.right - 28}px`;
+      mark.style.top = `${scrollY + r.top + (r.height - 18) / 2}px`;
     };
     placeMark();
     window.addEventListener("scroll", placeMark, true);

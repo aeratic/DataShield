@@ -3,35 +3,93 @@
 <head>
 <meta charset="utf-8">
 <title>DataShield</title>
+<meta name="color-scheme" content="light dark">
 <style>
-  body { margin: 0; min-width: 300px; max-width: 420px; background: #0F0D0A; color: #E8E2D3;
-         font: 13px/1.5 ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace; }
-  .wrap { padding: 12px 14px; }
-  h1 { font-size: 14px; margin: 0 0 10px; color: #D9A855; }
-  h1 span { color: #6A6253; font-weight: 400; }
-  label { display: block; color: #9C9384; margin-top: 8px; font-size: 12px; }
-  input { width: 100%; box-sizing: border-box; background: #171310; color: #E8E2D3;
-          border: none; border-bottom: 1px solid #3E382E; padding: 6px 4px; font: inherit; outline: none; }
-  input:focus { border-bottom-color: #D9A855; }
-  .row { display: flex; gap: 8px; margin-top: 12px; }
-  button { flex: 1; background: #241F17; color: #E3B96B; border: 1px solid #3E382E; border-radius: 4px;
-           padding: 6px; font: inherit; font-weight: 600; cursor: pointer; }
-  button:hover { border-color: #D9A855; }
-  .status { margin-top: 12px; padding: 8px; border-radius: 4px; background: #171310; color: #9C9384; font-size: 12px; }
-  .ok { color: #7FC66E; } .warn { color: #E08F3F; } .bad { color: #E25D5D; }
-  .hint { color: #6A6253; font-size: 11px; margin-top: 8px; }
+  @font-face { font-family: "Archivo"; font-weight: 100 900; font-stretch: 62% 125%; src: url("fonts/Archivo-normal-latin.woff2") format("woff2"); }
+  @font-face { font-family: "Instrument Sans"; font-weight: 400 700; font-stretch: 75% 100%; src: url("fonts/InstrumentSans-normal-latin.woff2") format("woff2"); }
+  @font-face { font-family: "Geist Mono"; font-weight: 100 900; src: url("fonts/GeistMono-normal-latin.woff2") format("woff2"); }
+  :root {
+    --bg: #efe9df; --surface: #f7f4ee; --field: #f2f0ea;
+    --fg: #16202b; --fg-2: #42505f; --fg-3: #6e747b;
+    --accent: #8a4b5e; --accent-soft: rgba(138, 75, 94, .09);
+    --solid-bg: #16202b; --solid-fg: #f2f0ea;
+    --line: rgba(22, 32, 43, .08); --line-2: rgba(22, 32, 43, .13); --hover: rgba(22, 32, 43, .05);
+    --ok: #3f7a4f; --warn: #d9a828; --bad: #670626;
+    --display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+    --sans: "Instrument Sans", "Helvetica Neue", Arial, sans-serif;
+    --mono: "Geist Mono", ui-monospace, Menlo, monospace;
+    --ease: cubic-bezier(.2, .8, .2, 1);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f141b; --surface: #16202b; --field: #1b2734;
+      --fg: #f2f0ea; --fg-2: #b9bec4; --fg-3: #858c94;
+      --accent: #bad797; --accent-soft: rgba(186, 215, 151, .12);
+      --solid-bg: #bad797; --solid-fg: #16202b;
+      --line: rgba(242, 240, 234, .08); --line-2: rgba(242, 240, 234, .14); --hover: rgba(242, 240, 234, .06);
+      --ok: #bad797; --bad: #e08a9e;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; width: 340px; background: var(--bg); color: var(--fg);
+         font: 400 14px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+  .wrap { padding: 18px 18px 16px; display: grid; gap: 14px; }
+  h1 { margin: 0; display: flex; align-items: center; gap: 10px; }
+  h1 svg { flex: none; }
+  h1 .name { font: 800 18px/1.1 var(--display); letter-spacing: -.015em; }
+  h1 .kicker { margin-left: auto; font: 600 10.5px/1.3 var(--display); font-stretch: 112%;
+               text-transform: uppercase; letter-spacing: .14em; color: var(--fg-3); }
+  .field { display: grid; gap: 6px; }
+  label { font: 600 12.5px/1.45 var(--sans); color: var(--fg-2); }
+  input { width: 100%; height: 40px; padding: 0 12px; border-radius: 10px; corner-shape: squircle;
+          border: 1px solid var(--line-2); background: var(--field); color: var(--fg); font: 400 13px/1.5 var(--mono);
+          outline: none; transition: border-color 120ms var(--ease), box-shadow 120ms var(--ease); }
+  input:focus { border-color: var(--fg); box-shadow: 0 0 0 3px var(--hover); }
+  input::placeholder { color: var(--fg-3); font-family: var(--sans); }
+  .row { display: flex; gap: 8px; }
+  button { flex: 1; height: 34px; padding: 0 14px; border: 0; border-radius: 999px; cursor: pointer;
+           font: 600 13px/1 var(--sans); color: var(--fg-2); background: none; box-shadow: inset 0 0 0 1px var(--line-2);
+           transition: background 120ms var(--ease), color 120ms var(--ease), opacity 120ms var(--ease), transform 120ms var(--ease); }
+  button:hover { background: var(--accent-soft); color: var(--accent); box-shadow: none; }
+  button:active { transform: scale(.98); }
+  button:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+  button.solid { background: var(--solid-bg); color: var(--solid-fg); box-shadow: none; }
+  button.solid:hover { opacity: .92; }
+  .status { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 10px; corner-shape: squircle;
+            background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); font: 400 12.5px/1.45 var(--sans); color: var(--fg-2); }
+  .status::before { content: ""; flex: none; width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; background: var(--fg-3); }
+  .status.ok::before { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 20%, transparent); }
+  .status.warn::before { background: var(--warn); box-shadow: 0 0 0 3px color-mix(in srgb, var(--warn) 22%, transparent); }
+  .status.bad::before { background: var(--bad); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 18%, transparent); }
+  .hint { color: var(--fg-3); font: 400 12px/1.45 var(--sans); }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>▌ DataShield <span>· extension</span></h1>
-  <label for="token" id="tokenLabel">pairing token — from logintoken in DataShield</label>
-  <input id="token" type="password" autocomplete="off" spellcheck="false" placeholder="64 hex characters">
-  <label for="port" id="portLabel">API port (settings → RAG → API port)</label>
-  <input id="port" type="number" min="1" max="65535" value="7737">
+  <h1>
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true" overflow="visible">
+      <defs>
+        <linearGradient id="mg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f1c34c"/><stop offset=".5" stop-color="#d9a828"/><stop offset="1" stop-color="#b6841a"/></linearGradient>
+        <filter id="ms" x="-40%" y="-40%" width="180%" height="190%"><feGaussianBlur in="SourceAlpha" stdDeviation=".45"/><feOffset dy=".7" result="o"/><feComponentTransfer><feFuncA type="linear" slope=".45"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      </defs>
+      <g filter="url(#ms)"><path d="M12 2.5 21.5 12 12 21.5 2.5 12Z" fill="url(#mg)"/></g>
+      <path d="M12 2.5 21.5 12 12 12Z" fill="#fff" opacity=".10"/><path d="M12 2.5 2.5 12 12 12Z" fill="#fff" opacity=".20"/>
+      <path d="M2.5 12 12 21.5 12 12Z" fill="#000" opacity=".06"/><path d="M21.5 12 12 21.5 12 12Z" fill="#000" opacity=".14"/>
+      <path d="M12 2.5 21.5 12 12 21.5 2.5 12Z" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width=".08"/>
+    </svg>
+    <span class="name">DataShield</span><span class="kicker">extension</span>
+  </h1>
+  <div class="field">
+    <label for="token" id="tokenLabel">Pairing token</label>
+    <input id="token" type="password" autocomplete="off" spellcheck="false" placeholder="64 hex characters">
+  </div>
+  <div class="field">
+    <label for="port" id="portLabel">API port</label>
+    <input id="port" type="number" min="1" max="65535" value="7737">
+  </div>
   <div class="row">
-    <button id="save">save</button>
-    <button id="test">test</button>
+    <button id="save" class="solid">Save</button>
+    <button id="test">Test</button>
   </div>
   <div class="status" id="status">…</div>
   <div class="hint" id="hint"></div>

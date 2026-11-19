@@ -6,7 +6,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$here"
-common=(background.js content.js i18n.js popup.html popup.js icons)
+common=(background.js content.js i18n.js popup.html popup.js icons fonts)
 for target in chrome firefox; do
     out="dist/$target"
     rm -rf "$out"

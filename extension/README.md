@@ -13,7 +13,7 @@ this machine: the extension only ever talks to `datashield-tui` on
    store page once the extension is published.
 2. Run `logintoken` in DataShield (the `:` palette): the token lands on your
    clipboard for 20 s. Paste it in the extension's popup, **save**, **test**.
-3. Open a vault in DataShield. On any login page, click the brass `◆` beside
+3. Open a vault in DataShield. On any login page, click the gold DataShield mark beside
    the password field (or press `Ctrl+Shift+L`): the vault's logins for that
    site are listed — pick one and username + password are filled. The form is
    never submitted for you; 2FA is yours.
