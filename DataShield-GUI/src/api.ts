@@ -122,6 +122,8 @@ type Api = {
   onConfirmExit(cb: () => void): Promise<UnlistenFn>;
   /** a login page in the browser found no vault open */
   onLoginWake(cb: (host: string) => void): Promise<UnlistenFn>;
+  /** a login request the webview missed while loading (app opened by a datashield:// link) */
+  takeLoginWake(): Promise<string | null>;
   /** the vault changed from outside the webview (a login saved from the browser) */
   onVaultChanged(cb: () => void): Promise<UnlistenFn>;
   /** offers this item's login to the browser extension and opens its site */
@@ -238,6 +240,7 @@ const tauriApi: Api = {
   onSynced: (cb) => listen<SyncReport>("vault-synced", (e) => cb(e.payload)),
   revealLoginToken: () => invoke("reveal_login_token"),
   browserInfo: () => invoke("browser_info"),
+  takeLoginWake: () => invoke("take_login_wake"),
   openStore: () => invoke("open_store"),
 };
 

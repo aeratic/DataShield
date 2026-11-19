@@ -193,7 +193,13 @@ export const devMock = {
   devStatus: async () => ({ dataDir: prefs.dataDir, agent: { file: false, port: prefs.settings.apiPort, listening: false }, modelPresent: rag.present, apiServer: "off" as const }),
   quit: async () => {},
   onConfirmExit: async () => () => {},
-  onLoginWake: async () => () => {},
+  // dispatch `new CustomEvent("ds:wake", { detail: "google.com" })` on window to fake one
+  onLoginWake: async (cb: (host: string) => void) => {
+    const on = (e: Event) => cb(String((e as CustomEvent).detail ?? "google.com"));
+    window.addEventListener("ds:wake", on);
+    return () => window.removeEventListener("ds:wake", on);
+  },
+  takeLoginWake: async () => null,
   onVaultChanged: async () => () => {},
   loginInBrowser: async () => {},
   saveItem: async (draft: Draft) => { await wait(150); return saveDraft(draft); },

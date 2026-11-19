@@ -72,12 +72,24 @@ function Shell() {
   }, [open]);
 
   // the browser extension met a login page with no vault open
+  // with a vault open it is a toast; on the Access screen a request banner
+  const [wake, setWake] = useState<{ host: string; id: number } | null>(null);
+  const wakeId = useRef(0);
   useEffect(() => {
-    const p = api.onLoginWake((host) => notify(t.settings.loginWake(host)));
+    const p = api.onLoginWake((host) => {
+      if (openRef.current) notify(t.settings.loginWake(host));
+      else setWake({ host, id: ++wakeId.current });
+    });
+    // the app was started by a datashield://login link before we listened
+    api.takeLoginWake().then((host) => {
+      if (host && !openRef.current) setWake((w) => w ?? { host, id: ++wakeId.current });
+    }, () => {});
     return () => {
       p.then((un) => un());
     };
   }, [notify]);
+  const clearWake = useCallback(() => setWake(null), []);
+  useEffect(() => { if (open) setWake(null); }, [open]);
 
   useEffect(() => {
     const p = api.onConfirmExit(() => setConfirmExit(true));
@@ -99,7 +111,7 @@ function Shell() {
             <VaultScreen onLock={lock} notify={notify} />
           </div>
         ) : (
-          <Access onUnlocked={(_, from) => startWipe("open", from)} />
+          <Access wake={wake} onWakeDone={clearWake} onUnlocked={(_, from) => startWipe("open", from)} />
         )}
         <PixelWipe
           run={wipe}

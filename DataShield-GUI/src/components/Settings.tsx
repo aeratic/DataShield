@@ -418,12 +418,12 @@ function BrowserRows({ notify, status, R }: { notify: Notify; status: DevStatus 
       <Group title={t.settings.grpExtension}>
         {R({ id: "pair", label: t.pair.row, hint: s.loginTokenSet ? t.settings.pairReady(s.apiPort, up) + (status?.apiServer === "busy" ? ` · ${t.settings.pairOther}` : "") : t.settings.loginTokenNone, children:
           <button className="pill" disabled={!s.loginTokenSet} onClick={() => setOpen(true)}>{t.settings.pairOpen}</button> })}
-        {R({ id: "install", label: t.pair.install, hint: browser?.storeUrl ? t.pair.installStore(browser.family) : t.pair.installLocal, children: (
+        {R({ id: "install", label: t.pair.install, hint: browser?.family === "Safari" ? t.pair.safari : browser?.storeUrl ? t.pair.installStore(browser.family) : t.pair.installLocal, children: (
           <div className="st-btns">
             <span className="st-status" title={browser?.name ?? undefined}>
               {browser && browser.family !== "?" ? browser.family : t.pair.unknownBrowser}
             </span>
-            {browser?.storeUrl && <button className="pill" onClick={() => api.openStore().catch((e) => notify(errorText(e)))}>{t.pair.openStore}</button>}
+            {browser?.storeUrl && browser.family !== "Safari" && <button className="pill" onClick={() => api.openStore().catch((e) => notify(errorText(e)))}>{t.pair.openStore}</button>}
           </div>
         ) })}
       </Group>

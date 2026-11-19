@@ -19,6 +19,8 @@ export const IconGear = () => (<S><circle cx="12" cy="12" r="3" /><path d="M19.4
 export const IconVault = () => (<S size={16}><rect x="3" y="4" width="18" height="16" rx="3" /><circle cx="12" cy="12" r="3.2" /><path d="M12 8.8V7M15.2 12H17" /></S>);
 
 export const IconDrag = () => (<S size={16} sw={2.2}><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" /></S>);
+/** a browser window: tab bar and a page */
+export const IconBrowser = ({ size = 18 }: { size?: number }) => (<S size={size}><rect x="3" y="4.5" width="18" height="15" rx="3" /><path d="M3 9h18M6.5 6.8h.01M9 6.8h.01" /></S>);
 export const IconX = () => (<S size={14} sw={2}><path d="M6 6l12 12M18 6 6 18" /></S>);
 export const IconMore = () => (<S size={16} sw={2.4}><path d="M6 12h.01M12 12h.01M18 12h.01" /></S>);
 export const IconDice = () => (<S size={14} sw={2}><rect x="4" y="4" width="16" height="16" rx="3.5" /><path d="M9 9h.01M15 15h.01M15 9h.01M9 15h.01" /></S>);

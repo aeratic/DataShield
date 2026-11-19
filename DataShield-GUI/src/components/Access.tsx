@@ -11,7 +11,7 @@ import { usePrefs } from "../prefs";
 import { ModeToggle, TechPanel } from "./ModeToggle";
 import { initial, vaultColor } from "./Tile";
 import { AeraticLockup, MarkGold } from "./Mark";
-import { WhereIcon } from "./Icons";
+import { IconBrowser, IconX, WhereIcon } from "./Icons";
 import { ImportSheet, NewVaultSheet } from "./VaultForms";
 
 // The access screen: vaults float as cards; the chosen one glides to the
@@ -20,6 +20,8 @@ import { ImportSheet, NewVaultSheet } from "./VaultForms";
 // The master password is read from the input element at submit time and
 // handed straight to `unlock`; it never sits in React state, and the field is
 // emptied as soon as the call returns.
+
+const noop = () => {};
 
 const fade: Transition = { type: "spring", stiffness: 120, damping: 24 };
 
@@ -41,7 +43,58 @@ function targets(n: number, sel: number | null, w: number): Target[] {
 }
 
 /** `from` is the chosen card's box, where the pixel wipe to the vault starts */
-export function Access({ onUnlocked }: { onUnlocked: (name: string, from: DOMRect | null) => void }) {
+/** A login request from the browser, shown above the cards. */
+export type Wake = { host: string; id: number };
+
+const WAKE_MS = 90_000;
+
+/** "Chrome", "Brave"… from the default browser's platform name, else its family */
+function browserName(name: string | null, family: string): string | null {
+  const n = (name ?? "").toLowerCase();
+  const known: [string, string][] = [["brave", "Brave"], ["edge", "Edge"], ["vivaldi", "Vivaldi"], ["opera", "Opera"], ["arc", "Arc"],
+    ["chromium", "Chromium"], ["chrome", "Chrome"], ["firefox", "Firefox"], ["zen", "Zen"], ["librewolf", "LibreWolf"], ["safari", "Safari"]];
+  for (const [k, v] of known) if (n.includes(k)) return v;
+  return family && family !== "?" ? family : null;
+}
+
+function WakeBanner({ wake, onDone }: { wake: Wake | null; onDone: () => void }) {
+  const [browser, setBrowser] = useState<string | null>(null);
+  const shown = useRef<Wake | null>(null);
+  if (wake) shown.current = wake;
+  useEffect(() => {
+    api.browserInfo().then((b) => setBrowser(browserName(b.name, b.family)), () => {});
+  }, []);
+  useEffect(() => {
+    if (!wake) return;
+    const h = setTimeout(onDone, WAKE_MS);
+    return () => clearTimeout(h);
+  }, [wake, onDone]);
+  const w = shown.current;
+  return (
+    <AnimatePresence>
+      {wake && w && (
+        <m.div
+          key="wake"
+          className="awake"
+          role="status"
+          initial={{ opacity: 0, y: -12, scale: 0.97 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: -8, scale: 0.98 }}
+          transition={{ default: glide, opacity: ease }}
+        >
+          <span className="awake-ic"><IconBrowser /></span>
+          <span className="awake-tx">
+            <m.b key={w.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={ease}>{t.access.wakeAsk(browser ?? t.access.wakeBrowser, w.host)}</m.b>
+            <span>{t.access.wakePick}</span>
+          </span>
+          <button className="awake-x" type="button" aria-label={t.access.wakeDismiss} title={t.access.wakeDismiss} onClick={onDone}><IconX /></button>
+        </m.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+export function Access({ onUnlocked, wake = null, onWakeDone }: { onUnlocked: (name: string, from: DOMRect | null) => void; wake?: Wake | null; onWakeDone?: () => void }) {
   const reduce = !!useReducedMotionConfig();
   const { dev } = usePrefs();
   const [vaults, setVaults] = useState<VaultCard[] | null>(null);
@@ -187,6 +240,7 @@ export function Access({ onUnlocked }: { onUnlocked: (name: string, from: DOMRec
       <ModeToggle className="amode" />
 
       <div className="akey akey-top">{t.access.key}</div>
+      <WakeBanner wake={leaving ? null : wake} onDone={onWakeDone ?? noop} />
       {vaults && list.length === 0 && <p className="anote">{loadError ?? t.access.noVaults}</p>}
 
       {list.map((v, i) => {
