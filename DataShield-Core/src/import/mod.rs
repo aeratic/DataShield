@@ -32,27 +32,46 @@ use zeroize::Zeroize;
 
 /// One supported export format of one product.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
 pub enum Source {
+    #[serde(rename = "bitwarden_json")]
     BitwardenJson,
+    #[serde(rename = "bitwarden_csv")]
     BitwardenCsv,
+    #[serde(rename = "1password_1pux")]
     OnePasswordPux,
+    #[serde(rename = "1password_csv")]
     OnePasswordCsv,
+    #[serde(rename = "lastpass_csv")]
     LastPassCsv,
+    #[serde(rename = "dashlane_csv")]
     DashlaneCsv,
+    #[serde(rename = "keepass_xml")]
     KeePassXml,
+    #[serde(rename = "keepass_csv")]
     KeePassCsv,
+    #[serde(rename = "keepass_kdbx")]
     KeePassKdbx,
+    #[serde(rename = "chrome_csv")]
     ChromeCsv,
+    #[serde(rename = "apple_csv")]
     AppleCsv,
+    #[serde(rename = "firefox_csv")]
     FirefoxCsv,
+    #[serde(rename = "nordpass_csv")]
     NordPassCsv,
+    #[serde(rename = "protonpass_json")]
     ProtonJson,
+    #[serde(rename = "protonpass_csv")]
     ProtonCsv,
+    #[serde(rename = "keeper_csv")]
     KeeperCsv,
+    #[serde(rename = "keeper_json")]
     KeeperJson,
+    #[serde(rename = "enpass_json")]
     EnpassJson,
+    #[serde(rename = "enpass_csv")]
     EnpassCsv,
+    #[serde(rename = "roboform_csv")]
     RoboFormCsv,
 }
 
