@@ -15,6 +15,7 @@ mod deeplink;
 mod edit;
 mod favicon;
 mod fresh;
+mod importing;
 mod memo;
 mod pairing;
 mod paths;
@@ -26,7 +27,7 @@ mod server;
 mod syncing;
 mod view;
 
-use datashield_core::model;
+use datashield_core::model::{self, SecretString};
 use datashield_core::vault::{self, UnlockError, Vault};
 use serde::Serialize;
 use std::path::PathBuf;
@@ -58,6 +59,9 @@ struct AppState {
     quit_ok: std::sync::atomic::AtomicBool,
     /// Pictures picked for the editor, by one-use token (never sent as bytes).
     staged: Mutex<std::collections::HashMap<String, edit::StagedImage>>,
+    /// The export picked in Settings › Import from, and the product the user
+    /// chose (it breaks ties between formats with no signature of their own).
+    picked_import: Mutex<Option<(PathBuf, String)>>,
     /// The vault file picked on the Access screen, waiting for its password.
     picked_vault: Mutex<Option<PathBuf>>,
     /// Semantic search: the shared model, its download, the index passes.
@@ -689,6 +693,83 @@ async fn import_vault(app: AppHandle, state: State<'_, AppState>, password: Stri
     Ok(name)
 }
 
+// ------------------------------------------------------------ import from
+
+/// Emitted while an import is written: `{done, total}`.
+const EVT_IMPORT_PROGRESS: &str = "import-progress";
+
+#[derive(Serialize, Clone)]
+struct ImportProgress {
+    done: usize,
+    total: usize,
+}
+
+/// Native dialog for another password manager's export; remembers the path
+/// here and tells the webview the file name and the detected format.
+#[tauri::command]
+async fn import_pick(app: AppHandle, state: State<'_, AppState>, product: String) -> Result<Option<importing::Picked>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    state.vault().as_ref().ok_or(err::LOCKED)?;
+    let dialog = app.dialog().file().add_filter("Export", &["csv", "json", "1pux", "zip", "xml", "kdbx", "pgp"]);
+    let picked = tauri::async_runtime::spawn_blocking(move || dialog.blocking_pick_file())
+        .await
+        .map_err(|e| e.to_string())?;
+    let Some(path) = picked.and_then(|p| p.into_path().ok()) else { return Ok(None) };
+    let (p, prod) = (path.clone(), product.clone());
+    let info = tauri::async_runtime::spawn_blocking(move || importing::pick_info(&p, Some(&prod)))
+        .await
+        .map_err(|e| e.to_string())??;
+    *state.picked_import.lock().unwrap_or_else(|p| p.into_inner()) = Some((path, product));
+    Ok(Some(info))
+}
+
+fn picked_import(state: &AppState) -> Result<(PathBuf, String), String> {
+    state.picked_import.lock().unwrap_or_else(|p| p.into_inner()).clone().ok_or_else(|| importing::code::NOTHING_PICKED.into())
+}
+
+/// Reads the picked export (off the UI thread) and previews it against the
+/// open vault: counts per category, warnings, likely duplicates.
+#[tauri::command]
+async fn import_inspect(state: State<'_, AppState>, password: Option<String>) -> Result<importing::Preview, String> {
+    state.touch();
+    let password = password.map(SecretString::new);
+    let (path, product) = picked_import(&state)?;
+    let bundle = tauri::async_runtime::spawn_blocking(move || importing::bundle(&path, Some(&product), password.as_ref()))
+        .await
+        .map_err(|e| e.to_string())??;
+    let guard = state.vault_fresh();
+    let vault = guard.as_ref().ok_or(err::LOCKED)?;
+    Ok(importing::preview(&bundle, vault))
+}
+
+/// Parses the picked export again and merges it into the vault through the
+/// ordinary mutation path, reporting progress as `import-progress`.
+#[tauri::command]
+async fn import_apply(app: AppHandle, password: Option<String>, skip_duplicates: bool) -> Result<datashield_core::import::ApplyReport, String> {
+    let password = password.map(SecretString::new);
+    let report = tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let (path, product) = picked_import(&state)?;
+        let bundle = importing::bundle(&path, Some(&product), password.as_ref())?;
+        let total = bundle.items.len();
+        let _ = app.emit(EVT_IMPORT_PROGRESS, ImportProgress { done: 0, total });
+        let emit = |done, total| {
+            let _ = app.emit(EVT_IMPORT_PROGRESS, ImportProgress { done, total });
+        };
+        let report = with_vault_mut(&state, |v| importing::apply(v, bundle, skip_duplicates, emit))?;
+        *state.picked_import.lock().unwrap_or_else(|p| p.into_inner()) = None;
+        if report.imported > 0 {
+            record_count(&state);
+            after_change(&app, &state);
+            let _ = app.emit(EVT_VAULT_CHANGED, ());
+        }
+        Ok::<_, String>(report)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    Ok(report)
+}
+
 // ------------------------------------------------------------ preferences
 
 #[derive(Serialize)]
@@ -1042,6 +1123,7 @@ pub fn run() {
         last_activity: Mutex::new(Instant::now()),
         staged: Mutex::new(Default::default()),
         picked_vault: Mutex::new(None),
+        picked_import: Mutex::new(None),
         disk_seen: Mutex::new(None),
         semantic: semantic::Semantic::new(models),
         syncing: std::sync::atomic::AtomicBool::new(false),
@@ -1137,6 +1219,9 @@ pub fn run() {
             change_password,
             pick_vault_file,
             import_vault,
+            import_pick,
+            import_inspect,
+            import_apply,
             memo_thread,
             memo_send,
             memo_image,
