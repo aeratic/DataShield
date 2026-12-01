@@ -48,11 +48,23 @@ fastembed = { version = "6", optional = true, default-features = false, features
 # threads, which fits front-ends with no async runtime of their own.
 tiny_http = { version = "0.12", optional = true }
 
+# importers for other password managers' exports (see `src/import/`)
+csv = { version = "1", optional = true }
+zip = { version = "2", optional = true, default-features = false, features = ["deflate"] }
+roxmltree = { version = "0.21", optional = true }
+keepass = { version = "~0.18.5", optional = true }
+
 [features]
 default = []
 rag = ["dep:fastembed"]
 # the localhost API server the browser extension and local agents talk to
 api = ["rag", "dep:tiny_http"]
+# "Import from" another password manager (CSV, JSON, 1PUX, KeePass XML)
+import = ["dep:csv", "dep:zip", "dep:roxmltree"]
+# KeePass .kdbx read directly (KDBX 3.1/4, AES/ChaCha20, AES-KDF/Argon2)
+kdbx = ["import", "dep:keepass"]
 
 [dev-dependencies]
 tempfile = "3"
+# the importer tests write a small .kdbx to read back
+keepass = { version = "0.18", features = ["save_kdbx4"] }

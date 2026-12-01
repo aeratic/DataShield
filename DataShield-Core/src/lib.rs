@@ -9,6 +9,8 @@ pub mod browser;
 pub mod config;
 pub mod content_ext;
 pub mod crypto;
+#[cfg(feature = "import")]
+pub mod import;
 pub mod memo;
 pub mod model;
 pub mod rag;
