@@ -20,7 +20,7 @@ type Sec = "general" | "appearance" | "vault" | "import" | "search" | "sync" | "
 // settings.toml (shared) and gui.toml (desktop only); every change is saved
 // at once. Developer-only rows all live in the Developer section.
 
-const SECTIONS: Sec[] = ["general", "appearance", "vault", "import", "search", "sync", "browser", "developer"];
+const SECTIONS: Sec[] = ["general", "vault", "import", "browser", "developer"];
 
 const secName = (s: Sec) => ({
   general: t.settings.secGeneral, appearance: t.settings.secAppearance, vault: t.settings.secVault, import: t.settings.secImport,
@@ -40,18 +40,18 @@ function rowIndex(): { id: string; sec: Sec; label: string; hint: string }[] {
     { id: "autolock", sec: "general", label: S.lockDelay, hint: S.lockDelayHint },
     { id: "confirmExit", sec: "general", label: S.confirmExit, hint: S.confirmExitHint },
     { id: "reduceMotion", sec: "general", label: S.reduceMotion, hint: S.reduceMotionHint },
-    { id: "theme", sec: "appearance", label: S.theme, hint: S.themeHint },
-    { id: "favicons", sec: "appearance", label: S.favicons, hint: S.faviconsHint },
+    { id: "theme", sec: "general", label: S.theme, hint: S.themeHint },
+    { id: "favicons", sec: "general", label: S.favicons, hint: S.faviconsHint },
     { id: "location", sec: "vault", label: S.location, hint: t.access.where.local },
     { id: "password", sec: "vault", label: t.pw.change, hint: t.pw.changeHint },
     { id: "lockNow", sec: "vault", label: S.lockNow, hint: S.lockNowHint },
     ...PRODUCTS.map((p) => ({ id: `import-${p.id}`, sec: "import" as Sec, label: t.imp.title(p.name), hint: p.formats })),
-    { id: "ragItems", sec: "search", label: S.ragItems, hint: S.ragItemsHint },
-    { id: "ragMemo", sec: "search", label: S.ragMemo, hint: S.ragMemoHint },
-    { id: "model", sec: "search", label: S.model, hint: S.modelHint },
-    { id: "syncServer", sec: "sync", label: t.sync.host, hint: S.descSync },
-    { id: "syncNow", sec: "sync", label: t.sync.now, hint: t.sync.last },
-    { id: "syncAuto", sec: "sync", label: t.sync.auto, hint: t.sync.autoHint },
+    { id: "ragItems", sec: "general", label: S.ragItems, hint: S.ragItemsHint },
+    { id: "ragMemo", sec: "general", label: S.ragMemo, hint: S.ragMemoHint },
+    { id: "model", sec: "general", label: S.model, hint: S.modelHint },
+    { id: "syncServer", sec: "vault", label: t.sync.host, hint: S.descSync },
+    { id: "syncNow", sec: "vault", label: t.sync.now, hint: t.sync.last },
+    { id: "syncAuto", sec: "vault", label: t.sync.auto, hint: t.sync.autoHint },
     { id: "loginAssist", sec: "browser", label: S.loginAssist, hint: S.loginAssistHint },
     { id: "pair", sec: "browser", label: t.pair.row, hint: `${t.pair.hint} ${t.pair.regenerate}` },
     { id: "install", sec: "browser", label: t.pair.install, hint: t.pair.openStore },
@@ -157,24 +157,12 @@ export function SettingsPage({ notify, vault, where, path, onBack, onLock }: {
           {R({ id: "confirmExit", label: t.settings.confirmExit, hint: t.settings.confirmExitHint, children: <Switch on={s.confirmExit} onChange={set("confirm_exit")} /> })}
           {R({ id: "reduceMotion", label: t.settings.reduceMotion, hint: t.settings.reduceMotionHint, children: <Switch on={s.reduceMotion} onChange={set("reduce_motion")} /> })}
         </Group>
-      </>
-    );
-  } else if (sec === "appearance") {
-    body = (
-      <Group title={t.settings.grpLook}>
-        {R({ id: "theme", label: t.settings.theme, hint: t.settings.themeHint, children:
-          <Segments value={prefs.gui.theme} onChange={gui("theme")} options={[["system", t.settings.themeSystem], ["light", t.settings.themeLight], ["dark", t.settings.themeDark]]} /> })}
-        {R({ id: "favicons", label: t.settings.favicons, hint: t.settings.faviconsHint, children: <Switch on={s.favicons} onChange={set("favicons")} /> })}
-      </Group>
-    );
-  } else if (sec === "vault") {
-    body = <VaultSection notify={notify} vault={vault} where={where} onLock={onLock} R={R} />;
-  } else if (sec === "import") {
-    body = <ImportSection notify={notify} vault={vault} group={(title, children) => <Group title={title}>{children}</Group>} />;
-  } else if (sec === "search") {
-    body = (
-      <>
-        <Group title={t.settings.grpIndexes}>
+        <Group title={t.settings.secAppearance}>
+          {R({ id: "theme", label: t.settings.theme, hint: t.settings.themeHint, children:
+            <Segments value={prefs.gui.theme} onChange={gui("theme")} options={[["system", t.settings.themeSystem], ["light", t.settings.themeLight], ["dark", t.settings.themeDark]]} /> })}
+          {R({ id: "favicons", label: t.settings.favicons, hint: t.settings.faviconsHint, children: <Switch on={s.favicons} onChange={set("favicons")} /> })}
+        </Group>
+        <Group title={t.settings.secSearch}>
           {R({ id: "ragItems", label: t.settings.ragItems, hint: t.settings.ragItemsHint, children: <Switch on={s.ragItems} onChange={set("rag_items")} /> })}
           {R({ id: "ragMemo", label: t.settings.ragMemo, hint: t.settings.ragMemoHint, children: <Switch on={s.ragMemo} onChange={set("rag_memo")} /> })}
         </Group>
@@ -190,8 +178,15 @@ export function SettingsPage({ notify, vault, where, path, onBack, onLock }: {
         </Group>
       </>
     );
-  } else if (sec === "sync") {
-    body = <SyncSection vault={vault} notify={notify} info={sync} setInfo={setSync} R={R} />;
+  } else if (sec === "vault") {
+    body = (
+      <>
+        <VaultSection notify={notify} vault={vault} where={where} onLock={onLock} R={R} />
+        <SyncSection vault={vault} notify={notify} info={sync} setInfo={setSync} R={R} />
+      </>
+    );
+  } else if (sec === "import") {
+    body = <ImportSection notify={notify} vault={vault} group={(title, children) => <Group title={title}>{children}</Group>} />;
   } else if (sec === "browser") {
     body = (
       <>
