@@ -6,7 +6,6 @@ import { Editor } from "./Editor";
 import { categoryChip, errorText, fieldLabel, longDate, stamp, t } from "../strings";
 import { usePrefs } from "../prefs";
 import { TechPanel } from "./ModeToggle";
-import { Reveal } from "./Reveal";
 import { IconEdit, IconStar, IconStarFilled } from "./Icons";
 import { ease } from "../motion";
 import { Tile } from "./Tile";
@@ -67,12 +66,6 @@ export function Detail({ itemId, notify, cats, onChanged, onDirty, saveRef, favo
     );
   }
 
-  const by = (role: FieldView["role"]) => item.fields.filter((f) => f.role === role);
-  const main = [...by("username"), ...by("password"), ...by("totp")];
-  const sites = by("website");
-  const notes = by("notes");
-  const others = by("other");
-
   async function toggle(f: FieldView) {
     if (revealed[f.index] !== undefined) {
       setRevealed(({ [f.index]: _gone, ...rest }) => rest);
@@ -118,20 +111,14 @@ export function Detail({ itemId, notify, cats, onChanged, onDirty, saveRef, favo
         </button>
       </m.div>
 
-      {main.length > 0 && (
-        <div className="sec">
-          <div className="grp">{main.map((f) => row(f, f.role === "password"))}</div>
-        </div>
-      )}
-
-      {sites.length > 0 && (
-        <div className="sec">
-          <div className="sk key">{t.detail.website}</div>
-          <div className="grp">
-            {sites.map((f) => (
+      {/* fields in the order the item keeps them: the editor's order is the detail's order */}
+      <div className="sec">
+        <div className="grp">
+          {item.fields.map((f) =>
+            f.role === "website" ? (
               <div className="f" key={f.index} style={nth(k++)}>
                 <div className="v">
-                  <Reveal show={dev}><span className="lab"><FieldTag field={f} solo always /></span></Reveal>
+                  <span className="lab">{fieldLabel(f.key, f.label)}<FieldTag field={f} /></span>
                   <button className="link" onClick={() => api.openWebsite(item.id, f.index).catch((e) => notify(errorText(e)))}>
                     {f.value}
                   </button>
@@ -142,32 +129,19 @@ export function Detail({ itemId, notify, cats, onChanged, onDirty, saveRef, favo
                   </button>
                 </div>
               </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {notes.map((f) => (
-        <div className="sec" key={f.index}>
-          <div className="sk key">{f.key === "notes" ? t.detail.notes : fieldLabel(f.key, f.label)}{!f.secret && <FieldTag field={f} />}</div>
-          <div className="grp">
-            {f.secret ? (
-              row(f)
-            ) : (
-              <div className="f" style={nth(k++)}>
-                <div className="v"><div className="val notes pre">{f.value}</div></div>
+            ) : f.role === "notes" && !f.secret ? (
+              <div className="f" key={f.index} style={nth(k++)}>
+                <div className="v">
+                  <span className="lab">{f.key === "notes" ? t.detail.notes : fieldLabel(f.key, f.label)}<FieldTag field={f} /></span>
+                  <div className="val notes pre">{f.value}</div>
+                </div>
               </div>
-            )}
-          </div>
+            ) : (
+              row(f, f.role === "password")
+            ),
+          )}
         </div>
-      ))}
-
-      {others.length > 0 && (
-        <div className="sec">
-          <div className="sk key">{t.detail.otherFields}</div>
-          <div className="grp">{others.map((f) => row(f))}</div>
-        </div>
-      )}
+      </div>
 
       {(item.modified || item.created) && (
         <div className="mod">
