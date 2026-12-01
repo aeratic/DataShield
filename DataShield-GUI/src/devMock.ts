@@ -155,6 +155,8 @@ const cmds = (f: SyncForm, name: string) => {
   return [`ssh ${o} ${f.user}@${f.host} true`, `sftp ${o} -b - ${f.user}@${f.host}   # get/put ${f.remoteDir.replace(/\/$/, "")}/${hex}.vault`];
 };
 const mockToken = "3f9c1a7be04d52c8a1f6e9d0b7c4a2e58d13f0c96b7a4e21d8c5f3a09b6e7d14";
+let importProduct = "1password";
+let progressCbs: ((done: number, total: number) => void)[] = [];
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export const devMock = {
@@ -316,5 +318,37 @@ export const devMock = {
   revealLoginToken: async () => { if (!prefs.settings.loginTokenSet) throw "nothing_to_copy"; return mockToken; },
   browserInfo: async () => ({ name: "com.brave.Browser", family: "Chrome", storeUrl: null }),
   openStore: async () => {},
+  // Settings › Import from: a fake 1Password-style preview, whatever the card
+  importPick: async (product: string) => {
+    await wait(250);
+    const kdbx = product === "keepass";
+    importProduct = product;
+    return { name: kdbx ? "Passwords.kdbx" : product === "1password" ? "Ada.1pux" : `${product}-export.csv`, source: kdbx ? "keepass_kdbx" : "1password_1pux", product, format: kdbx ? "KDBX" : product === "1password" ? "1PUX" : "CSV", needsPassword: kdbx };
+  },
+  importInspect: async (password: string | null) => {
+    await wait(500);
+    if (importProduct === "keepass" && password !== "demo") throw "wrong_password";
+    return {
+      source: importProduct === "keepass" ? "keepass_kdbx" : "1password_1pux", product: importProduct, format: importProduct === "keepass" ? "KDBX" : "1PUX", total: 214,
+      counts: [
+        { id: "login", name: null, count: 162, new: false }, { id: "credit_card", name: null, count: 6, new: false },
+        { id: "note", name: null, count: 23, new: false }, { id: "identity", name: null, count: 4, new: false },
+        { id: "wifi", name: null, count: 3, new: false }, { id: "ssh_key", name: null, count: 2, new: false },
+        { id: "software_licences", name: "Software licences", count: 9, new: true }, { id: "bank_accounts", name: "Bank accounts", count: 5, new: true },
+      ],
+      warnings: ["12 archived items were imported as ordinary items.", "2 passkeys cannot be moved between apps and were left out."],
+      duplicates: 7, skipped: 3,
+    };
+  },
+  importApply: async (_password: string | null, skipDuplicates: boolean) => {
+    const total = 214;
+    for (let done = 0; done <= total; done += 6) { progressCbs.forEach((cb) => cb(Math.min(done, total), total)); await wait(60); }
+    progressCbs.forEach((cb) => cb(total, total));
+    return { imported: skipDuplicates ? total - 7 : total, skipped: 3 + (skipDuplicates ? 7 : 0), categoriesCreated: 2 };
+  },
+  onImportProgress: async (cb: (done: number, total: number) => void) => {
+    progressCbs.push(cb);
+    return () => { progressCbs = progressCbs.filter((x) => x !== cb); };
+  },
   importVault: async (password: string) => { await wait(300); if (password !== "demo") throw "wrong_password"; open = true; openName = "Archivio"; return "Archivio"; },
 };

@@ -84,6 +84,15 @@ export type Settings = {
   ragItems: boolean; ragMemo: boolean;
 };
 export type AllPrefs = { gui: GuiPrefs; settings: Settings; dataDir: string };
+/** The export picked in Settings › Import from (the path stays on the Rust side). */
+export type ImportPicked = { name: string; source: string | null; product: string | null; format: string | null; needsPassword: boolean };
+export type ImportPreview = {
+  source: string; product: string; format: string; total: number;
+  /** per category; `name` set for a custom category (new: the import creates it) */
+  counts: { id: string; name: string | null; count: number; new: boolean }[];
+  warnings: string[]; duplicates: number; skipped: number;
+};
+export type ImportReport = { imported: number; skipped: number; categoriesCreated: number };
 export type DevStatus = { dataDir: string; agent: { file: boolean; port: number; listening: boolean }; modelPresent: boolean; apiServer: "on" | "busy" | "off" };
 export type TotpNow = { code: string; remaining: number };
 /** One slot of a category's template (metadata only). */
@@ -145,6 +154,11 @@ type Api = {
   /** Native file dialog; returns the file name only. */
   pickVaultFile(): Promise<string | null>;
   importVault(password: string): Promise<string>;
+  /** Settings › Import from: native dialog, detection with the product as a hint. */
+  importPick(product: string): Promise<ImportPicked | null>;
+  importInspect(password: string | null): Promise<ImportPreview>;
+  importApply(password: string | null, skipDuplicates: boolean): Promise<ImportReport>;
+  onImportProgress(cb: (done: number, total: number) => void): Promise<UnlistenFn>;
   memoThread(): Promise<MemoMessage[]>;
   /** text and/or a picture staged by pickImage */
   memoSend(text: string, imageToken: string | null, caption: string | null): Promise<string>;
@@ -221,6 +235,10 @@ const tauriApi: Api = {
   changePassword: (current, next, confirm) => invoke("change_password", { current, new: next, confirm }),
   pickVaultFile: () => invoke("pick_vault_file"),
   importVault: (password) => invoke("import_vault", { password }),
+  importPick: (product) => invoke("import_pick", { product }),
+  importInspect: (password) => invoke("import_inspect", { password }),
+  importApply: (password, skipDuplicates) => invoke("import_apply", { password, skipDuplicates }),
+  onImportProgress: (cb) => listen<{ done: number; total: number }>("import-progress", (e) => cb(e.payload.done, e.payload.total)),
   memoThread: () => invoke("memo_thread"),
   memoSend: (text, imageToken, caption) => invoke("memo_send", { text, imageToken, caption }),
   memoImage: (id) => invoke("memo_image", { id }),

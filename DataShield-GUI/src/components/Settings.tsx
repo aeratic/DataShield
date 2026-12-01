@@ -10,24 +10,25 @@ import { ChangePassword } from "./VaultForms";
 import { Modal } from "./Modal";
 import { Reveal } from "./Reveal";
 import { WhereIcon } from "./Icons";
+import { ImportSection, PRODUCTS } from "./ImportFrom";
 
 type Notify = (msg: string) => void;
-type Sec = "general" | "appearance" | "vault" | "search" | "sync" | "browser" | "developer";
+type Sec = "general" | "appearance" | "vault" | "import" | "search" | "sync" | "browser" | "developer";
 
 // Settings, laid out like a system preferences window: a navigation column
 // on the left, one section at a time on the right. It edits the TUI's
 // settings.toml (shared) and gui.toml (desktop only); every change is saved
 // at once. Developer-only rows all live in the Developer section.
 
-const SECTIONS: Sec[] = ["general", "appearance", "vault", "search", "sync", "browser", "developer"];
+const SECTIONS: Sec[] = ["general", "appearance", "vault", "import", "search", "sync", "browser", "developer"];
 
 const secName = (s: Sec) => ({
-  general: t.settings.secGeneral, appearance: t.settings.secAppearance, vault: t.settings.secVault,
+  general: t.settings.secGeneral, appearance: t.settings.secAppearance, vault: t.settings.secVault, import: t.settings.secImport,
   search: t.settings.secSearch, sync: t.settings.secSync, browser: t.settings.secBrowser, developer: t.settings.secDeveloper,
 })[s];
 
 const secDesc = (s: Sec, vault: string) => ({
-  general: t.settings.descGeneral, appearance: t.settings.descAppearance, vault: t.settings.descVault(vault),
+  general: t.settings.descGeneral, appearance: t.settings.descAppearance, vault: t.settings.descVault(vault), import: t.settings.descImport(vault),
   search: t.settings.descSearch, sync: t.settings.descSync, browser: t.settings.descBrowser, developer: t.settings.descDeveloper,
 })[s];
 
@@ -44,6 +45,7 @@ function rowIndex(): { id: string; sec: Sec; label: string; hint: string }[] {
     { id: "location", sec: "vault", label: S.location, hint: t.access.where.local },
     { id: "password", sec: "vault", label: t.pw.change, hint: t.pw.changeHint },
     { id: "lockNow", sec: "vault", label: S.lockNow, hint: S.lockNowHint },
+    ...PRODUCTS.map((p) => ({ id: `import-${p.id}`, sec: "import" as Sec, label: t.imp.title(p.name), hint: p.formats })),
     { id: "ragItems", sec: "search", label: S.ragItems, hint: S.ragItemsHint },
     { id: "ragMemo", sec: "search", label: S.ragMemo, hint: S.ragMemoHint },
     { id: "model", sec: "search", label: S.model, hint: S.modelHint },
@@ -167,6 +169,8 @@ export function SettingsPage({ notify, vault, where, path, onBack, onLock }: {
     );
   } else if (sec === "vault") {
     body = <VaultSection notify={notify} vault={vault} where={where} onLock={onLock} R={R} />;
+  } else if (sec === "import") {
+    body = <ImportSection notify={notify} vault={vault} group={(title, children) => <Group title={title}>{children}</Group>} />;
   } else if (sec === "search") {
     body = (
       <>
@@ -486,6 +490,7 @@ function SecIcon({ s }: { s: Sec }) {
     general: <><circle cx="12" cy="12" r="3" /><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" /></>,
     appearance: <><circle cx="12" cy="12" r="8.5" /><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none" /></>,
     vault: <><rect x="4" y="4.5" width="16" height="15" rx="2.5" /><circle cx="12" cy="12" r="3.2" /><path d="M12 8.8V7M12 17v-1.8" /></>,
+    import: <><path d="M12 3.5v10M8 9.5l4 4 4-4" /><path d="M4.5 14.5v3a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3" /></>,
     search: <><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2M8.5 11h5M11 8.5v5" /></>,
     sync: <><path d="M19.5 9A7.5 7.5 0 0 0 6 6.6L4.5 8M4.5 15A7.5 7.5 0 0 0 18 17.4l1.5-1.4" /><path d="M4.5 4v4h4M19.5 20v-4h-4" /></>,
     browser: <><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" /><path d="M3.5 9h17M7 6.8h.01M9.5 6.8h.01" /></>,
