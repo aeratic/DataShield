@@ -53,8 +53,8 @@ jobs:
       matrix:
         include:
           - os: macos-latest
-            target: aarch64-apple-darwin,x86_64-apple-darwin
-            args: --target universal-apple-darwin
+            target: aarch64-apple-darwin
+            args: --target aarch64-apple-darwin
           - os: windows-latest
             target: x86_64-pc-windows-msvc
             args: ""

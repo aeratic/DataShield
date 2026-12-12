@@ -72,8 +72,10 @@ the visual rules. This file is about *where things are* and *why they are that w
 
 - Test in the bundled app: deep link from the extension, Access banner, DMG window.
 - Test imports against real exports (1Password 1PUX, Bitwarden JSON, KeePass kdbx, CSVs).
-- GitHub release for the GUI DMG (the TUI already has `release.sh`); universal build for Intel
-  Macs: `npm run tauri build -- --target universal-apple-darwin`.
+- Intel Macs: no DMG yet. ONNX Runtime (feature `rag`) has no prebuilt x86_64-apple-darwin binary,
+  so a universal build fails; an Intel build needs the semantic search feature-gated out of the GUI.
+- Installers for macOS (arm64), Windows and Linux (deb/rpm/AppImage, x86_64 + arm64) are built by
+  `.github/workflows/release.yml` on every `v*` tag (first one: v0.1.4). Linux needs glibc 2.38+.
 - Signing + notarization once the Apple Developer account exists (needed for Touch ID too).
 - Nice to have: Touch ID unlock (Secure Enclave wraps the master key, opt-in), browser name in the
   deep-link URL, real vendor logos for NordPass/Proton Pass/RoboForm, Bitwarden encrypted JSON,
