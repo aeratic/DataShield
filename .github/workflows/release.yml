@@ -61,7 +61,7 @@ jobs:
           - os: windows-latest
             target: x86_64-pc-windows-msvc
             args: ""
-          - os: ubuntu-22.04
+          - os: ubuntu-24.04
             target: x86_64-unknown-linux-gnu
             args: ""
     runs-on: ${{ matrix.os }}
