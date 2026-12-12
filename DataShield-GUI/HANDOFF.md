@@ -78,4 +78,4 @@ the visual rules. This file is about *where things are* and *why they are that w
 - Nice to have: Touch ID unlock (Secure Enclave wraps the master key, opt-in), browser name in the
   deep-link URL, real vendor logos for NordPass/Proton Pass/RoboForm, Bitwarden encrypted JSON,
   KeePass key files, extension store listing.
-- Mobile app: study started 2026-12-12 (see the repo root for `docs/MOBILE-*.md` when it lands).
+- Mobile app: study started 2026-12-12 (`docs/MOBILE-STUDY.md`).
